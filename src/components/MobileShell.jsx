@@ -18,7 +18,7 @@ export default function MobileShell() {
     ? [
         { to: `/w/${id}`, end: true, icon: FileText, label: "Files" },
         { to: `/w/${id}/board`, icon: ListChecks, label: "Tasks" },
-        { to: `/w/${id}/ai`, icon: Sparkles, label: "AI" },
+        ...(ws.myRole !== "Viewer" ? [{ to: `/w/${id}/ai`, icon: Sparkles, label: "AI" }] : []),
         { to: `/w/${id}/members`, icon: Users, label: "Team" },
       ]
     : [

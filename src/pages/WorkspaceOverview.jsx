@@ -10,15 +10,16 @@ export default function WorkspaceOverview() {
   const nav = useNavigate();
   const ws = getWs(id);
   const [open, setOpen] = useState(false);
-
+  if (!ws) return <p className="text-sm text-slate-500">This workspace isn't available. It may have been deleted, or you're no longer a member.</p>;
   const done = ws.tasks.filter((t) => t.status === "Done").length;
   const pct = ws.tasks.length ? Math.round((done / ws.tasks.length) * 100) : 0;
 
-  const create = (type) => {
+  const create = async (type) => {
     setOpen(false);
     const name = prompt(`${type} name`, `Untitled ${type}`);
     if (!name) return;
-    const fid = addFile(id, type, name);
+    const fid = await addFile(id, type, name);
+    if (!fid) return;
     if (type === "Document") nav(`/w/${id}/doc/${fid}`);
   };
 

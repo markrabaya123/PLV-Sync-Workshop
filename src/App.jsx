@@ -11,15 +11,24 @@ import AIAssistant from "./pages/AIAssistant";
 import Members from "./pages/Members";
 import MobileShell from "./components/MobileShell";
 import useIsMobile from "./hooks/useIsMobile";
+import AdminRoute from "./admin/AdminRoute";
+import AdminLogin from "./admin/AdminLogin";
+import AdminLayout from "./admin/AdminLayout";
+import Verification from "./admin/Verification";
+import StudentGate from "./components/StudentGate";
 
 export default function App() {
 const mobile = useIsMobile();
 const Layout = mobile ? MobileShell : Shell;
   return (   
     <Routes>
-      <Route path="/login" element={<Auth mode="login" />} />
-      <Route path="/register" element={<Auth mode="register" />} />
-     <Route element={<Layout />}>
+      <Route path="/login" element={<Auth key="login" mode="login" />} />
+      <Route path="/register" element={<Auth key="register" mode="register" />} />
+      <Route path="/admin/login" element={<AdminLogin />} />
+      <Route path="/admin" element={<AdminRoute><AdminLayout /></AdminRoute>}>
+        <Route index element={<Verification />} />
+      </Route>
+     <Route element={<StudentGate><Layout /></StudentGate>}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/workspaces" element={<Workspaces />} />
         <Route path="/w/:id" element={<WorkspaceLayout />}>

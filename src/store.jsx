@@ -1,83 +1,231 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { getToken, getUser, saveSession, clearSession, studentApi, workspaceApi } from "./api";
 
 const Ctx = createContext();
 export const useStore = () => useContext(Ctx);
 const uid = () => Math.random().toString(36).slice(2, 9);
 
-const seed = [
-  {
-    id: "w1",
-    name: "Thesis Group – IT 3A",
-    description: "Capstone project workspace",
-    archived: false,
-    files: [
-      { id: "f1", name: "Chapter 1 – Introduction", type: "Document", updated: "Today", content: "<h1>Chapter 1: Introduction</h1><p>Background of the study goes here.</p><h2>Statement of the Problem</h2><ul><li>Students use too many separate apps.</li><li>Group work is hard to coordinate.</li></ul>" },
-      { id: "f2", name: "Budget Plan", type: "Spreadsheet", updated: "Yesterday", content: "" },
-      { id: "f3", name: "System Flowchart", type: "Diagram", updated: "2 days ago", content: "" },
-    ],
-    tasks: [
-      { id: "t1", title: "Draft Chapter 1", assignee: "Maria Santos", due: "2026-11-25", status: "In Progress" },
-      { id: "t2", title: "Collect related studies", assignee: "Juan Dela Cruz", due: "2026-11-22", status: "To Do" },
-      { id: "t3", title: "Design database schema", assignee: "Ana Reyes", due: "2026-11-30", status: "To Do" },
-      { id: "t4", title: "Interview survey form", assignee: "Maria Santos", due: "2026-11-18", status: "Done" },
-    ],
-    members: [
-      { id: "m1", name: "Maria Santos", email: "maria@plv.edu.ph", role: "Owner" },
-      { id: "m2", name: "Juan Dela Cruz", email: "juan@plv.edu.ph", role: "Editor" },
-      { id: "m3", name: "Ana Reyes", email: "ana@plv.edu.ph", role: "Viewer" },
-    ],
-    messages: [],
-    activity: ["Maria edited Chapter 1 – Introduction", "Juan moved 'Interview survey form' to Done"],
-  },
-];
+// "Just now", "12 min ago", "Today", "Yesterday", or a short date
+function label(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const mins = (Date.now() - d.getTime()) / 60000;
+  if (mins < 2) return "Just now";
+  if (mins < 60) return `${Math.round(mins)} min ago`;
+  if (d.toDateString() === new Date().toDateString()) return "Today";
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return d.toLocaleDateString("en-PH", { month: "short", day: "numeric" });
+}
+
+// Server IDs are numbers; the pages compare them with IDs from the URL (text), so keep them as text
+const normFile = (f) => ({ ...f, id: String(f.id), updated: label(f.updated_at) });
+const normTask = (t) => ({ ...t, id: String(t.id) });
+const normMember = (m) => ({ ...m, id: String(m.id) });
+const normalize = (w) => ({
+  id: String(w.id),
+  name: w.name,
+  description: w.description ?? "",
+  archived: !!w.archived,
+  myRole: w.my_role,
+  files: (w.files ?? []).map(normFile),
+  tasks: (w.tasks ?? []).map(normTask),
+  members: (w.members ?? []).map(normMember),
+  activity: w.activity ?? [],
+});
 
 export function StoreProvider({ children }) {
-  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem("sw_user") || "null"));
-  const [workspaces, setWorkspaces] = useState(() => JSON.parse(localStorage.getItem("sw_ws") || "null") || seed);
+  const [user, setUser] = useState(() => (getToken() ? getUser() : null));
+  const [workspaces, setWorkspaces] = useState([]);
+  const [chats, setChats] = useState({}); // AI chat stays in the browser until the AI phase
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState("");
 
-  useEffect(() => localStorage.setItem("sw_user", JSON.stringify(user)), [user]);
-  useEffect(() => localStorage.setItem("sw_ws", JSON.stringify(workspaces)), [workspaces]);
+  const fail = useCallback((e) => {
+    if (e.status === 401) {
+      clearSession();
+      setUser(null);
+      return;
+    }
+    setError(e.message || "Something went wrong. Try again.");
+  }, []);
 
-  const upd = (id, fn) => setWorkspaces((ws) => ws.map((w) => (w.id === id ? fn(w) : w)));
+  const reload = useCallback(async () => {
+    try {
+      const list = await workspaceApi.list();
+      setWorkspaces(list.map(normalize));
+    } catch (e) {
+      fail(e);
+    } finally {
+      setLoaded(true);
+    }
+  }, [fail]);
+
+  // the old fake data lived here; remove it once
+  useEffect(() => {
+    try { localStorage.removeItem("sw_ws"); } catch { /* ignore */ }
+  }, []);
+
+  // load workspaces whenever an approved student logs in
+  useEffect(() => {
+    if (user?.verification_status === "approved") {
+      setLoaded(false);
+      reload();
+    } else {
+      setWorkspaces([]);
+      setChats({});
+      setLoaded(false);
+    }
+  }, [user?.id, user?.verification_status, reload]);
+
+  const sid = (id) => String(id);
+  const upd = (id, fn) => setWorkspaces((ws) => ws.map((w) => (w.id === sid(id) ? fn(w) : w)));
   const log = (w, text) => ({ ...w, activity: [text, ...w.activity].slice(0, 8) });
+  const me = user?.name ?? "Someone";
+
+  // change the screen first, then undo by reloading if the server refuses
+  const optimistic = async (change, request) => {
+    change();
+    try {
+      await request();
+    } catch (e) {
+      fail(e);
+      reload();
+    }
+  };
 
   const api = {
-    user, workspaces,
-    login: (u) => setUser(u),
-    logout: () => setUser(null),
-    getWs: (id) => workspaces.find((w) => w.id === id),
+    user, workspaces, loaded, error,
+    myId: user?.id,
+    clearError: () => setError(""),
 
-    addWorkspace: (name, description) =>
-      setWorkspaces((ws) => [...ws, { id: uid(), name, description, archived: false, files: [], tasks: [],
-        members: [{ id: uid(), name: user.name, email: user.email, role: "Owner" }], messages: [], activity: ["Workspace created"] }]),
-    renameWorkspace: (id, name) => upd(id, (w) => ({ ...w, name })),
-    archiveWorkspace: (id) => upd(id, (w) => ({ ...w, archived: !w.archived })),
-    deleteWorkspace: (id) => setWorkspaces((ws) => ws.filter((w) => w.id !== id)),
+    login: (token, u) => { saveSession(token, u); setUser(u); },
+    setUserData: (u) => { saveSession(null, u); setUser(u); },
+    logout: () => { studentApi.logout().catch(() => { }); clearSession(); setUser(null); },
 
-    addFile: (wid, type, name) => {
-      const f = { id: uid(), name, type, updated: "Just now", content: type === "Document" ? "<p></p>" : "" };
-      upd(wid, (w) => log({ ...w, files: [...w.files, f] }, `${user.name} created ${name}`));
-      return f.id;
+    getWs: (id) => {
+      const w = workspaces.find((x) => x.id === sid(id));
+      return w ? { ...w, messages: chats[w.id] ?? [] } : undefined;
+    },
+
+    // ---------- workspaces ----------
+    addWorkspace: async (name, description) => {
+      try {
+        const w = await workspaceApi.create(name, description);
+        setWorkspaces((ws) => [...ws, normalize(w)]);
+      } catch (e) {
+        fail(e);
+      }
+    },
+    renameWorkspace: (id, name) =>
+      optimistic(() => upd(id, (w) => ({ ...w, name })), () => workspaceApi.update(id, { name })),
+    archiveWorkspace: (id) => {
+      const w = workspaces.find((x) => x.id === sid(id));
+      if (!w) return;
+      const archived = !w.archived;
+      return optimistic(() => upd(id, (x) => ({ ...x, archived })), () => workspaceApi.update(id, { archived }));
+    },
+    deleteWorkspace: (id) =>
+      optimistic(() => setWorkspaces((ws) => ws.filter((w) => w.id !== sid(id))), () => workspaceApi.remove(id)),
+
+    // ---------- files ----------
+    addFile: async (wid, type, name) => {
+      try {
+        const f = normFile(await workspaceApi.addFile(wid, type, name));
+        upd(wid, (w) => log({ ...w, files: [...w.files, f] }, `${me} created ${name}`));
+        return f.id;
+      } catch (e) {
+        fail(e);
+        return null;
+      }
     },
     saveFile: (wid, fid, content) =>
-      upd(wid, (w) => ({ ...w, files: w.files.map((f) => (f.id === fid ? { ...f, content, updated: "Just now" } : f)) })),
+      optimistic(
+        () => upd(wid, (w) => ({
+          ...w,
+          files: w.files.map((f) => (f.id === sid(fid) ? { ...f, content, updated: "Just now" } : f)),
+        })),
+        () => workspaceApi.saveFile(wid, fid, content)
+      ),
 
-    addTask: (wid, t) => upd(wid, (w) => log({ ...w, tasks: [...w.tasks, { id: uid(), status: "To Do", ...t }] }, `${user.name} added task '${t.title}'`)),
-    moveTask: (wid, tid, status) => upd(wid, (w) => ({ ...w, tasks: w.tasks.map((t) => (t.id === tid ? { ...t, status } : t)) })),
-    deleteTask: (wid, tid) => upd(wid, (w) => ({ ...w, tasks: w.tasks.filter((t) => t.id !== tid) })),
+    // ---------- tasks ----------
+    addTask: async (wid, t) => {
+      try {
+        const task = normTask(await workspaceApi.addTask(wid, {
+          title: t.title,
+          assignee: t.assignee || null,
+          due: t.due || null,
+          ...(t.status ? { status: t.status } : {}),
+        }));
+        upd(wid, (w) => log({ ...w, tasks: [...w.tasks, task] }, `${me} added task '${task.title}'`));
+      } catch (e) {
+        fail(e);
+      }
+    },
+    moveTask: (wid, tid, status) =>
+      optimistic(
+        () => upd(wid, (w) => {
+          const task = w.tasks.find((t) => t.id === sid(tid));
+          const next = { ...w, tasks: w.tasks.map((t) => (t.id === sid(tid) ? { ...t, status } : t)) };
+          return task && task.status !== status ? log(next, `${me} moved '${task.title}' to ${status}`) : next;
+        }),
+        () => workspaceApi.updateTask(wid, tid, { status })
+      ),
+    deleteTask: (wid, tid) =>
+      optimistic(
+        () => upd(wid, (w) => ({ ...w, tasks: w.tasks.filter((t) => t.id !== sid(tid)) })),
+        () => workspaceApi.deleteTask(wid, tid)
+      ),
 
-    addMember: (wid, email, role) =>
-      upd(wid, (w) => ({ ...w, members: [...w.members, { id: uid(), name: email.split("@")[0], email, role }] })),
-    setRole: (wid, mid, role) => upd(wid, (w) => ({ ...w, members: w.members.map((m) => (m.id === mid ? { ...m, role } : m)) })),
-    removeMember: (wid, mid) => upd(wid, (w) => ({ ...w, members: w.members.filter((m) => m.id !== mid) })),
+    // ---------- members ----------
+    addMember: async (wid, email, role) => {
+      try {
+        const m = normMember(await workspaceApi.addMember(wid, email, role));
+        upd(wid, (w) => log({ ...w, members: [...w.members, m] }, `${me} added ${m.name} as ${role}`));
+        return true;
+      } catch (e) {
+        fail(e);
+        return false;
+      }
+    },
+    setRole: (wid, mid, role) =>
+      optimistic(
+        () => upd(wid, (w) => ({ ...w, members: w.members.map((m) => (m.id === sid(mid) ? { ...m, role } : m)) })),
+        () => workspaceApi.setRole(wid, mid, role)
+      ),
+    removeMember: (wid, mid) =>
+      optimistic(
+        () => upd(wid, (w) => ({ ...w, members: w.members.filter((m) => m.id !== sid(mid)) })),
+        () => workspaceApi.removeMember(wid, mid)
+      ),
 
+    leaveWorkspace: async (wid, mid) => {
+      try {
+        await workspaceApi.removeMember(wid, mid);
+        setWorkspaces((ws) => ws.filter((w) => w.id !== sid(wid)));
+        return true;
+      } catch (e) {
+        fail(e);
+        return false;
+      }
+    },
+
+    // ---------- AI (still the mock; becomes a server call in the AI phase) ----------
     ask: (wid, prompt) => {
-      const w = workspaces.find((x) => x.id === wid);
+      const w = workspaces.find((x) => x.id === sid(wid));
+      if (!w) return { text: "", sources: [] };
+            if (w.myRole === "Viewer") {
+        return { text: "The AI assistant is available to owners and editors of this workspace.", sources: [] };
+      }
       const reply = fakeAI(prompt, w);
-      upd(wid, (ws) => ({ ...ws, messages: [...ws.messages, { id: uid(), role: "user", text: prompt }, { id: uid(), role: "ai", ...reply }] }));
+      setChats((c) => ({
+        ...c,
+        [w.id]: [...(c[w.id] ?? []), { id: uid(), role: "user", text: prompt }, { id: uid(), role: "ai", ...reply }],
+      }));
       return reply;
     },
-    clearChat: (wid) => upd(wid, (w) => ({ ...w, messages: [] })),
+    clearChat: (wid) => setChats((c) => ({ ...c, [sid(wid)]: [] })),
   };
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
