@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { useEditor, EditorContent } from "@tiptap/react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useEditor, EditorContent, BubbleMenu } from "@tiptap/react";
 import { Extension } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
@@ -18,11 +18,14 @@ import Color from "@tiptap/extension-color";
 import Highlight from "@tiptap/extension-highlight";
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, Bold, FileText, Highlighter, Image as ImageIcon,
-  Indent, Italic, Link2, List, ListOrdered, Minus, Outdent, Plus, Redo2, RemoveFormatting, Sparkles,
+  Indent, Italic, Link2, List, ListOrdered, ListTodo, MessageSquare, Minus, Outdent, Plus, Redo2, RemoveFormatting, Sparkles,
   Strikethrough, Table2, Underline as UnderlineIcon, Undo2,
 } from "lucide-react";
 import { useStore } from "../store";
+import { workspaceApi } from "../api";
 import { AIPanel } from "../components/AIChat";
+import CommentsPanel, { CommentMark, newAnchor, removeAnchor, anchorsIn } from "../components/DocComments";
+import { ResolveDialog, SelectionMenu, TaskDialog, TaskPopover } from "../components/DocTasks";
 
 const MAX_CHARS = 1900000; // the API rejects content over 2,000,000 characters
 const PAGE_W = 816;        // 8.5 in at 96 dpi
@@ -180,14 +183,26 @@ function TablePicker({ onPick }) {
 
 // ---------- editor ----------
 function Inner({ ws, file, canEdit }) {
-  const { saveFile, user } = useStore();
+  const { saveFile, user, myId, addTask, moveTask, markCommentsSeen } = useStore();
   const saveRef = useRef(saveFile);
   saveRef.current = saveFile;
 
   const [saved, setSaved] = useState("Saved");
-  const [aiOpen, setAiOpen] = useState(false);
+  const [panel, setPanel] = useState(null); // "ai" | "comments" | null
   const [comments, setComments] = useState([]);
-  const [cText, setCText] = useState("");
+  const [draft, setDraft] = useState(null); // { anchor, quote } while writing a new comment
+  const [activeAnchor, setActiveAnchor] = useState(null);
+  const [commentError, setCommentError] = useState("");
+  const [menu, setMenu] = useState(null); // right-click position
+  const [taskDraft, setTaskDraft] = useState(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const [popover, setPopover] = useState(null); // clicked task highlight
+  const closePopover = useCallback(() => setPopover(null), []);
+  const [resolving, setResolving] = useState(null); // comment waiting for the "mark done?" answer
+  const [params] = useSearchParams();
+  const at = params.get("at"); // set when coming from a Kanban card
+  const [focused, setFocused] = useState(null);
+  const [missing, setMissing] = useState(false);
   const [tab, setTab] = useState("home");
   const [zoom, setZoom] = useState(null); // null = fit to width
   const [guides, setGuides] = useState(true);
@@ -205,7 +220,8 @@ function Inner({ ws, file, canEdit }) {
     clearTimeout(timer.current);
     timer.current = null;
     const html = pending.current;
-    if (html == null || html === lastSaved.current) return;
+    if (html == null) return;
+    if (html === lastSaved.current) { setSaved("Saved"); return; }
     if (html.length > MAX_CHARS) { setSaved("Too large to save (try smaller images)"); return; }
     saveRef.current(ws.id, file.id, html);
     lastSaved.current = html;
@@ -221,6 +237,7 @@ function Inner({ ws, file, canEdit }) {
       FontSize,
       Color,
       Highlight.configure({ multicolor: true }),
+      CommentMark,
       LinkExt.configure({ openOnClick: false, autolink: true }),
       ImageExt.configure({ allowBase64: true }),
       Table.configure({ resizable: true }),
@@ -262,7 +279,133 @@ function Inner({ ws, file, canEdit }) {
     return () => { a(); b(); };
   }, [!!editor]); // eslint-disable-line
 
+  // load saved comments, and again each time the panel opens so groupmates' comments show up
+  useEffect(() => {
+    let alive = true;
+    workspaceApi
+      .listComments(ws.id, file.id)
+      .then((list) => alive && (setComments(list), setCommentError("")))
+      .catch((e) => alive && setCommentError(e.message));
+    return () => { alive = false; };
+  }, [ws.id, file.id, panel === "comments"]); // eslint-disable-line
+
+  // jump to the text a Kanban card came from
+  useEffect(() => {
+    if (!editor || !at) return;
+    const t = setTimeout(() => {
+      const el = pageRef.current?.querySelector(`[data-comment-id="${CSS.escape(at)}"]`);
+      setMissing(!el);
+      if (!el) return;
+      setFocused(at);
+      el.scrollIntoView({ block: "center" });
+    }, 200);
+    return () => clearTimeout(t);
+  }, [!!editor, at]); // eslint-disable-line
+
+  // opening the panel counts as reading everything in it
+  useEffect(() => {
+    if (panel === "comments" && comments.length) markCommentsSeen(ws.id, file.id, Math.max(...comments.map((c) => c.id)));
+  }, [panel, comments]); // eslint-disable-line
+
   if (!editor) return null;
+
+  const startComment = () => {
+    const { from, to } = editor.state.selection;
+    const quote = editor.state.doc.textBetween(from, to, " ").trim().slice(0, 1000);
+    if (!quote) return;
+    if (draft) removeAnchor(editor, draft.anchor);
+    const anchor = newAnchor();
+    editor.view.dispatch(editor.state.tr.addMark(from, to, editor.schema.marks.comment.create({ id: anchor })).setMeta("addToHistory", false));
+    setDraft({ anchor, quote });
+    setActiveAnchor(anchor);
+    setPanel("comments");
+  };
+  const cancelDraft = () => {
+    if (draft) removeAnchor(editor, draft.anchor);
+    setDraft(null);
+  };
+  const fileTasks = ws.tasks.filter((t) => String(t.file_id) === file.id && t.anchor);
+  const startTask = () => {
+    const { from, to } = editor.state.selection;
+    const quote = editor.state.doc.textBetween(from, to, " ").trim();
+    if (quote) setTaskDraft({ from, to, quote, title: quote });
+  };
+  const createTask = async (fields) => {
+    const { from, to, anchor } = taskDraft;
+    const id = anchor || newAnchor();
+    const task = await addTask(ws.id, { ...fields, file_id: file.id, anchor: id });
+    if (!task) return false;
+    // a task made from a comment reuses the comment's highlight
+    if (!anchor) editor.view.dispatch(editor.state.tr.addMark(from, to, editor.schema.marks.comment.create({ id })).setMeta("addToHistory", false));
+    setTaskDraft(null);
+    return true;
+  };
+  const openMenu = (e) => {
+    const { from, to } = editor.state.selection;
+    // with nothing selected, keep the browser's own menu (spelling, paste)
+    if (!canEdit || !editor.state.doc.textBetween(from, to, " ").trim()) return;
+    e.preventDefault();
+    setMenu({ x: e.clientX, y: e.clientY });
+  };
+  const commentAction = async (fn) => {
+    setCommentError("");
+    try { await fn(); return true; } catch (e) { setCommentError(e.message); return false; }
+  };
+  const postComment = (body) => commentAction(async () => {
+    const c = await workspaceApi.addComment(ws.id, file.id, { ...draft, body });
+    setComments((list) => [...list, c]);
+    setDraft(null);
+  });
+  const saveResolved = (c) => commentAction(async () => {
+    const next = await workspaceApi.resolveComment(ws.id, file.id, c.id, !c.resolved);
+    setComments((list) => list.map((x) => (x.id === next.id ? next : x)));
+  });
+  const postReply = (parent, body) => commentAction(async () => {
+    const reply = await workspaceApi.addComment(ws.id, file.id, { parent_id: parent.id, body });
+    setComments((list) => [...list, reply]);
+  });
+  const unfinished = (c) => fileTasks.filter((t) => t.anchor === c.anchor && t.status !== "Done");
+  const resolveComment = (c) => (!c.resolved && unfinished(c).length ? setResolving(c) : saveResolved(c));
+  const finishResolve = (markDone) => {
+    if (markDone) unfinished(resolving).forEach((t) => moveTask(ws.id, t.id, "Done"));
+    saveResolved(resolving);
+    setResolving(null);
+  };
+  const deleteComment = (c) => commentAction(async () => {
+    await workspaceApi.deleteComment(ws.id, file.id, c.id);
+    if (!c.parent_id && !fileTasks.some((t) => t.anchor === c.anchor)) removeAnchor(editor, c.anchor);
+    setComments((list) => list.filter((x) => x.id !== c.id && x.parent_id !== c.id));
+  });
+  const jumpTo = (anchor) => {
+    setActiveAnchor(anchor);
+    pageRef.current?.querySelector(`[data-comment-id="${anchor}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  const clickPage = (e) => {
+    const ids = [];
+    for (let el = e.target.closest("[data-comment-id]"); el; el = el.parentElement?.closest("[data-comment-id]")) ids.push(el.dataset.commentId);
+    setFocused(null);
+    const hit = ids.find((a) => openComments.some((c) => c.anchor === a));
+    if (!hit) {
+      const linked = fileTasks.filter((t) => ids.includes(t.anchor));
+      if (linked.length && editor.state.selection.empty) setPopover({ x: e.clientX, y: e.clientY, anchors: ids });
+      return;
+    }
+    setActiveAnchor(hit);
+    setPanel("comments");
+  };
+
+  const openComments = comments.filter((c) => !c.parent_id && !c.resolved);
+  // only open comments are highlighted; resolved and deleted ones look like normal text
+  const marked = [...openComments.map((c) => c.anchor), ...(draft ? [draft.anchor] : [])];
+  const taskCss = fileTasks
+    .filter((t) => !marked.includes(t.anchor))
+    // unfinished tasks last, so they win when two share the same text
+    .sort((a, b) => (b.status === "Done") - (a.status === "Done"))
+    .map((t) => `.doc-paper [data-comment-id="${CSS.escape(t.anchor)}"]{background:${t.status === "Done" ? "#dcfce7" : "#bfdbfe"};cursor:pointer}`)
+    .join("");
+  const highlightCss = taskCss + marked
+    .map((a) => `.doc-paper [data-comment-id="${CSS.escape(a)}"]{background:${a === activeAnchor ? "#fbbf24" : "#fef08a"};cursor:pointer}`)
+    .join("") + (focused ? `.doc-paper [data-comment-id="${CSS.escape(focused)}"]{outline:3px solid #2563eb;outline-offset:2px}` : "");
 
   const run = () => editor.chain().focus();
   const attrs = editor.getAttributes("textStyle");
@@ -347,7 +490,11 @@ function Inner({ ws, file, canEdit }) {
           </div>
           <div className="flex items-center gap-2 text-sm">
             <button className="rounded border border-white/40 px-3 py-1 hover:bg-white/15" onClick={exportDoc}>Export</button>
-            {canEdit && <button className="inline-flex items-center rounded border border-white/40 px-3 py-1 hover:bg-white/15" onClick={() => setAiOpen(!aiOpen)}><Sparkles className="mr-1 h-4 w-4" />AI Assistant</button>}
+            <button className="inline-flex items-center rounded border border-white/40 px-3 py-1 hover:bg-white/15" onClick={() => { cancelDraft(); setPanel(panel === "comments" ? null : "comments"); }}>
+              <MessageSquare className="mr-1 h-4 w-4" />Comments{openComments.length > 0 && ` (${openComments.length})`}
+              {file.new_comments > 0 && <span className="ml-1 rounded-full bg-red-600 px-1.5 text-xs font-semibold">{file.new_comments} new</span>}
+            </button>
+            {canEdit && <button className="inline-flex items-center rounded border border-white/40 px-3 py-1 hover:bg-white/15" onClick={() => { cancelDraft(); setPanel(panel === "ai" ? null : "ai"); }}><Sparkles className="mr-1 h-4 w-4" />AI Assistant</button>}
           </div>
         </div>
 
@@ -485,6 +632,13 @@ function Inner({ ws, file, canEdit }) {
           </>
         )}
 
+        {missing && (
+          <p role="status" className="flex justify-between gap-3 border-b bg-slate-100 px-3 py-2 text-sm text-slate-600">
+            The text this task came from was removed.
+            <button type="button" className="font-medium" onClick={() => setMissing(false)}>Dismiss</button>
+          </p>
+        )}
+
         {/* work area */}
         <div className="flex flex-col lg:flex-row">
           <div ref={canvasRef} className="min-w-0 flex-1 overflow-auto bg-slate-200 p-6" style={{ height: "68vh" }}>
@@ -498,13 +652,36 @@ function Inner({ ws, file, canEdit }) {
                   backgroundImage: guides ? `repeating-linear-gradient(to bottom, transparent 0px, transparent ${PAGE_H - 2}px, #cbd5e1 ${PAGE_H - 2}px, #cbd5e1 ${PAGE_H}px)` : "none",
                 }}
               >
-                <EditorContent editor={editor} />
+                <style>{highlightCss}</style>
+                <div onClick={clickPage} onContextMenu={openMenu}><EditorContent editor={editor} /></div>
+                {canEdit && (
+                  <BubbleMenu editor={editor} tippyOptions={{ placement: window.innerWidth < 768 ? "bottom" : "top", appendTo: () => document.getElementById("root") }}
+                    shouldShow={({ editor, from, to }) => editor.isEditable && !!editor.state.doc.textBetween(from, to, " ").trim()}>
+                    <div className="flex gap-1 rounded-xl bg-white p-1 shadow-lg">
+                      <button type="button" className="btn-ghost gap-2" onMouseDown={(e) => e.preventDefault()} onClick={startComment}>
+                        <MessageSquare className="h-4 w-4" />Comment
+                      </button>
+                      <button type="button" className="btn-ghost gap-2" onMouseDown={(e) => e.preventDefault()} onClick={startTask}>
+                        <ListTodo className="h-4 w-4" />Add to Kanban
+                      </button>
+                    </div>
+                  </BubbleMenu>
+                )}
               </div>
             </div>
           </div>
 
-          {canEdit && aiOpen && (
-            <AIPanel ws={ws} file={file} height="68vh" onClose={() => setAiOpen(false)} insert={{ label: "Insert into document", onInsert: insertAi }} />
+          {canEdit && panel === "ai" && (
+            <AIPanel ws={ws} file={file} height="68vh" onClose={() => setPanel(null)} insert={{ label: "Insert into document", onInsert: insertAi }} />
+          )}
+          {panel === "comments" && (
+            <CommentsPanel
+              comments={comments} draft={draft} activeAnchor={activeAnchor} present={anchorsIn(editor)} error={commentError}
+              canEdit={canEdit} myId={myId} isOwner={ws.myRole === "Owner"}
+              onPost={postComment} onCancel={cancelDraft} onResolve={resolveComment} onDelete={deleteComment} onSelect={jumpTo} onReply={postReply}
+              tasks={fileTasks} onMakeTask={(c) => setTaskDraft({ anchor: c.anchor, quote: c.quote, title: c.body })}
+              onClose={() => { cancelDraft(); setPanel(null); }}
+            />
           )}
         </div>
 
@@ -520,14 +697,17 @@ function Inner({ ws, file, canEdit }) {
         </div>
       </div>
 
-      <div className="card mt-4">
-        <h3 className="mb-2 font-semibold">Comments</h3>
-        {comments.map((c, i) => <p key={i} className="text-sm"><b>{c.by}:</b> {c.text}</p>)}
-        <div className="mt-2 flex gap-2">
-          <input className="input" placeholder="Add a comment…" value={cText} onChange={(e) => setCText(e.target.value)} />
-          <button className="btn-primary" onClick={() => { if (cText) { setComments([...comments, { by: user.name, text: cText }]); setCText(""); } }}>Post</button>
-        </div>
-      </div>
+      {menu && <SelectionMenu {...menu} onComment={startComment} onTask={startTask} onClose={closeMenu} />}
+      {popover && (
+        <TaskPopover x={popover.x} y={popover.y} boardLink={`/w/${ws.id}/board`} onClose={closePopover}
+          tasks={fileTasks.filter((t) => popover.anchors.includes(t.anchor))} />
+      )}
+      {resolving && (
+        <ResolveDialog tasks={unfinished(resolving)} onResolve={() => finishResolve(false)} onDone={() => finishResolve(true)} onClose={() => setResolving(null)} />
+      )}
+      {taskDraft && (
+        <TaskDialog quote={taskDraft.quote} defaultTitle={taskDraft.title} members={ws.members} onAdd={createTask} onClose={() => setTaskDraft(null)} />
+      )}
     </div>
   );
 }

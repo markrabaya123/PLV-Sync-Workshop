@@ -157,6 +157,12 @@ export const workspaceApi = {
   addFile: (id, type, name) => studentCall(`/workspaces/${id}/files`, { method: "POST", body: { type, name } }),
   saveFile: (id, fid, content) => studentCall(`/workspaces/${id}/files/${fid}`, { method: "PATCH", body: { content } }),
 
+  listComments: (id, fid) => studentCall(`/workspaces/${id}/files/${fid}/comments`),
+  addComment: (id, fid, comment) => studentCall(`/workspaces/${id}/files/${fid}/comments`, { method: "POST", body: comment }),
+  seenComments: (id, fid, lastId) => studentCall(`/workspaces/${id}/files/${fid}/comments/seen`, { method: "POST", body: { last_id: lastId } }),
+  resolveComment: (id, fid, cid, resolved) => studentCall(`/workspaces/${id}/files/${fid}/comments/${cid}`, { method: "PATCH", body: { resolved } }),
+  deleteComment: (id, fid, cid) => studentCall(`/workspaces/${id}/files/${fid}/comments/${cid}`, { method: "DELETE" }),
+
   addTask: (id, task) => studentCall(`/workspaces/${id}/tasks`, { method: "POST", body: task }),
   updateTask: (id, tid, changes) => studentCall(`/workspaces/${id}/tasks/${tid}`, { method: "PATCH", body: changes }),
   deleteTask: (id, tid) => studentCall(`/workspaces/${id}/tasks/${tid}`, { method: "DELETE" }),

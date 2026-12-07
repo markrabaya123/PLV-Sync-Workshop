@@ -150,18 +150,28 @@ export function StoreProvider({ children }) {
         () => workspaceApi.saveFile(wid, fid, content)
       ),
 
+    markCommentsSeen: (wid, fid, lastId) => {
+      upd(wid, (w) => ({ ...w, files: w.files.map((f) => (f.id === sid(fid) ? { ...f, new_comments: 0 } : f)) }));
+      workspaceApi.seenComments(wid, fid, lastId).catch(() => { }); // the badge just comes back next time
+    },
+
     // ---------- tasks ----------
     addTask: async (wid, t) => {
       try {
         const task = normTask(await workspaceApi.addTask(wid, {
           title: t.title,
+          priority: t.priority || "Normal",
+          description: t.description?.trim() || null,
           assignee: t.assignee || null,
           due: t.due || null,
           ...(t.status ? { status: t.status } : {}),
+          ...(t.anchor ? { file_id: Number(t.file_id), anchor: t.anchor } : {}),
         }));
         upd(wid, (w) => log({ ...w, tasks: [...w.tasks, task] }, `${me} added task '${task.title}'`));
+        return task;
       } catch (e) {
         fail(e);
+        return null;
       }
     },
     moveTask: (wid, tid, status) =>

@@ -44,7 +44,9 @@ export default function WorkspaceOverview() {
         <ul className="divide-y text-sm">
           {ws.files.map((f) => (
             <li key={f.id} className="flex items-center justify-between py-2">
-              <Link to={`/w/${id}/doc/${f.id}`} className="flex items-center gap-2 font-medium hover:text-brand-600"><FileIcon type={f.type} />{f.name}</Link>
+              <Link to={`/w/${id}/doc/${f.id}`} className="flex items-center gap-2 font-medium hover:text-brand-600"><FileIcon type={f.type} />{f.name}
+                {f.new_comments > 0 && <span className="rounded-full bg-red-600 px-2 text-xs font-semibold text-white">{f.new_comments} new</span>}
+              </Link>
               <span className="text-slate-400">{f.type} · {f.updated}</span>
             </li>
           ))}
