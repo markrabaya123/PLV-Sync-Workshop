@@ -171,6 +171,8 @@ export const workspaceApi = {
   setRole: (id, mid, role) => studentCall(`/workspaces/${id}/members/${mid}`, { method: "PATCH", body: { role } }),
   removeMember: (id, mid) => studentCall(`/workspaces/${id}/members/${mid}`, { method: "DELETE" }),
 
+  meetingToken: (id) => studentCall(`/workspaces/${id}/meeting/token`, { method: "POST" }),
+
   aiChat: (id, message, history, fileId) =>
     studentCall(`/workspaces/${id}/ai/chat`, { method: "POST", body: { message, history, ...(fileId ? { file_id: Number(fileId) } : {}) } }),
 };

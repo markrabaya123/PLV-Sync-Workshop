@@ -1,5 +1,5 @@
 import { NavLink, Outlet, Navigate, useMatch, useNavigate } from "react-router-dom";
-import { LayoutDashboard, FolderOpen, FileText, ListChecks, Sparkles, Users, ChevronLeft, LogOut } from "lucide-react";
+import { LayoutDashboard, FolderOpen, FileText, ListChecks, Sparkles, Users, ChevronLeft, LogOut, Video } from "lucide-react";
 import { useStore } from "../store";
 import ThemeToggle from "./ThemeToggle";
 import QuickTools from "./QuickTools";
@@ -19,6 +19,7 @@ export default function MobileShell() {
     ? [
         { to: `/w/${id}`, end: true, icon: FileText, label: "Files" },
         { to: `/w/${id}/board`, icon: ListChecks, label: "Tasks" },
+        { to: `/w/${id}/meeting`, icon: Video, label: "Meet" },
         ...(ws.myRole !== "Viewer" ? [{ to: `/w/${id}/ai`, icon: Sparkles, label: "AI" }] : []),
         { to: `/w/${id}/members`, icon: Users, label: "Team" },
       ]

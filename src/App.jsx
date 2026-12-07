@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import Shell from "./components/Shell";
 import WorkspaceLayout from "./components/WorkspaceLayout";
@@ -17,6 +18,8 @@ import AdminLayout from "./admin/AdminLayout";
 import Verification from "./admin/Verification";
 import Accounts from "./admin/Accounts";
 import StudentGate from "./components/StudentGate";
+
+const Meeting = lazy(() => import("./pages/Meeting"));
 
 export default function App() {
   const mobile = useIsMobile();
@@ -38,6 +41,7 @@ export default function App() {
           <Route path="board" element={<Kanban />} />
           <Route path="ai" element={<AIAssistant />} />
           <Route path="members" element={<Members />} />
+          <Route path="meeting" element={<Suspense fallback={<p className="text-sm text-slate-500">Loading…</p>}><Meeting /></Suspense>} />
         </Route>
         <Route path="/w/:id/doc/:fid" element={<FileEditor />} />
       </Route>
