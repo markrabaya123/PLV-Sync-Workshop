@@ -5,7 +5,7 @@ import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
 import Workspaces from "./pages/Workspaces";
 import WorkspaceOverview from "./pages/WorkspaceOverview";
-import DocumentEditor from "./pages/DocumentEditor";
+import FileEditor from "./pages/FileEditor";
 import Kanban from "./pages/Kanban";
 import AIAssistant from "./pages/AIAssistant";
 import Members from "./pages/Members";
@@ -15,20 +15,22 @@ import AdminRoute from "./admin/AdminRoute";
 import AdminLogin from "./admin/AdminLogin";
 import AdminLayout from "./admin/AdminLayout";
 import Verification from "./admin/Verification";
+import Accounts from "./admin/Accounts";
 import StudentGate from "./components/StudentGate";
 
 export default function App() {
-const mobile = useIsMobile();
-const Layout = mobile ? MobileShell : Shell;
-  return (   
+  const mobile = useIsMobile();
+  const Layout = mobile ? MobileShell : Shell;
+  return (
     <Routes>
       <Route path="/login" element={<Auth key="login" mode="login" />} />
       <Route path="/register" element={<Auth key="register" mode="register" />} />
       <Route path="/admin/login" element={<AdminLogin />} />
       <Route path="/admin" element={<AdminRoute><AdminLayout /></AdminRoute>}>
         <Route index element={<Verification />} />
+        <Route path="accounts" element={<Accounts />} />
       </Route>
-     <Route element={<StudentGate><Layout /></StudentGate>}>
+      <Route element={<StudentGate><Layout /></StudentGate>}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/workspaces" element={<Workspaces />} />
         <Route path="/w/:id" element={<WorkspaceLayout />}>
@@ -37,7 +39,7 @@ const Layout = mobile ? MobileShell : Shell;
           <Route path="ai" element={<AIAssistant />} />
           <Route path="members" element={<Members />} />
         </Route>
-        <Route path="/w/:id/doc/:fid" element={<DocumentEditor />} />
+        <Route path="/w/:id/doc/:fid" element={<FileEditor />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

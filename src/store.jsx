@@ -38,7 +38,8 @@ const normalize = (w) => ({
 export function StoreProvider({ children }) {
   const [user, setUser] = useState(() => (getToken() ? getUser() : null));
   const [workspaces, setWorkspaces] = useState([]);
-  const [chats, setChats] = useState({}); // AI chat stays in the browser until the AI phase
+  const [chats, setChats] = useState({}); // chat history stays in the browser; each question goes to the server
+  const [thinking, setThinking] = useState({}); // workspaces waiting for an AI answer
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
 
@@ -106,7 +107,7 @@ export function StoreProvider({ children }) {
 
     getWs: (id) => {
       const w = workspaces.find((x) => x.id === sid(id));
-      return w ? { ...w, messages: chats[w.id] ?? [] } : undefined;
+      return w ? { ...w, messages: chats[w.id] ?? [], thinking: !!thinking[w.id] } : undefined;
     },
 
     // ---------- workspaces ----------
@@ -211,45 +212,41 @@ export function StoreProvider({ children }) {
       }
     },
 
-    // ---------- AI (still the mock; becomes a server call in the AI phase) ----------
-    ask: (wid, prompt) => {
+    // ---------- AI (the question goes to the Laravel server; the Gemini key stays there) ----------
+    ask: async (wid, prompt, fileId) => {
       const w = workspaces.find((x) => x.id === sid(wid));
       if (!w) return { text: "", sources: [] };
-            if (w.myRole === "Viewer") {
-        return { text: "The AI assistant is available to owners and editors of this workspace.", sources: [] };
+      const key = w.id;
+      const add = (...msgs) => setChats((c) => ({ ...c, [key]: [...(c[key] ?? []), ...msgs] }));
+
+      if (w.myRole === "Viewer") {
+        const reply = { text: "The AI assistant is available to owners and editors of this workspace.", sources: [], error: true };
+        add({ id: uid(), role: "user", text: prompt }, { id: uid(), role: "ai", ...reply });
+        return reply;
       }
-      const reply = fakeAI(prompt, w);
-      setChats((c) => ({
-        ...c,
-        [w.id]: [...(c[w.id] ?? []), { id: uid(), role: "user", text: prompt }, { id: uid(), role: "ai", ...reply }],
-      }));
+
+      const history = (chats[key] ?? [])
+        .filter((m) => !m.error)
+        .slice(-10)
+        .map((m) => ({ role: m.role === "user" ? "user" : "model", text: m.text }));
+
+      add({ id: uid(), role: "user", text: prompt });
+      setThinking((t) => ({ ...t, [key]: true }));
+
+      let reply;
+      try {
+        const res = await workspaceApi.aiChat(key, prompt, history, fileId);
+        reply = { text: res.text, sources: res.sources ?? [] };
+      } catch (e) {
+        if (e.status === 401) { fail(e); return { text: "", sources: [], error: true }; }
+        reply = { text: e.message || "The AI couldn't answer right now. Try again.", sources: [], error: true };
+      }
+      add({ id: uid(), role: "ai", ...reply });
+      setThinking((t) => ({ ...t, [key]: false }));
       return reply;
     },
     clearChat: (wid) => setChats((c) => ({ ...c, [sid(wid)]: [] })),
   };
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
-}
-
-// Mock AI: only reads the ACTIVE workspace (workspace isolation), suggests but never edits files.
-export function fakeAI(prompt, w) {
-  const words = prompt.toLowerCase().split(/\W+/).filter((x) => x.length > 3);
-  const items = [
-    ...w.files.map((f) => ({ label: `${f.type}: ${f.name}`, hay: (f.name + f.content).toLowerCase() })),
-    ...w.tasks.map((t) => ({ label: `Task: ${t.title}`, hay: t.title.toLowerCase() })),
-  ];
-  let sources = items.filter((i) => words.some((x) => i.hay.includes(x))).map((i) => i.label);
-  if (!sources.length) sources = items.slice(0, 2).map((i) => i.label);
-
-  const p = prompt.toLowerCase();
-  let text;
-  if (p.includes("outline"))
-    text = "Here is a suggested outline:\n1. Introduction\n2. Review of Related Literature\n3. Methodology\n4. Results and Discussion\n5. Conclusion and Recommendations";
-  else if (p.includes("brainstorm"))
-    text = `Ideas based on "${w.name}":\n• Break the paper into sections and assign one per member.\n• Turn pending tasks into weekly milestones.\n• Add a comparison table of existing tools.`;
-  else if (p.includes("explain"))
-    text = "A CRDT lets many people edit the same document at once, then merges every change automatically without conflicts.";
-  else
-    text = `Based on your workspace, I suggest reviewing your open tasks first, then refining the draft. You decide what to apply, and I never edit files myself.`;
-  return { text, sources };
 }

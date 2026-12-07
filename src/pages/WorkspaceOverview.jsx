@@ -20,7 +20,7 @@ export default function WorkspaceOverview() {
     if (!name) return;
     const fid = await addFile(id, type, name);
     if (!fid) return;
-    if (type === "Document") nav(`/w/${id}/doc/${fid}`);
+    nav(`/w/${id}/doc/${fid}`);
   };
 
   return (
@@ -30,7 +30,7 @@ export default function WorkspaceOverview() {
           <h2 className="font-semibold">Files</h2>
           <div className="relative">
             <button className="btn-primary" onClick={() => setOpen(!open)}>
-            <Plus className="mr-1 h-4 w-4" />New File<ChevronDown className="ml-1 h-4 w-4" />
+              <Plus className="mr-1 h-4 w-4" />New File<ChevronDown className="ml-1 h-4 w-4" />
             </button>
             {open && (
               <div className="absolute right-0 z-10 mt-1 w-44 rounded-lg border bg-white p-1 shadow-lg">
@@ -44,15 +44,12 @@ export default function WorkspaceOverview() {
         <ul className="divide-y text-sm">
           {ws.files.map((f) => (
             <li key={f.id} className="flex items-center justify-between py-2">
-              {f.type === "Document"
-                ? <Link to={`/w/${id}/doc/${f.id}`} className="flex items-center gap-2 font-medium hover:text-brand-600"><FileIcon type={f.type} />{f.name}</Link>
-                : <span className="flex items-center gap-2 font-medium" title="Editor not in prototype yet"><FileIcon type={f.type} />{f.name}</span>}
+              <Link to={`/w/${id}/doc/${f.id}`} className="flex items-center gap-2 font-medium hover:text-brand-600"><FileIcon type={f.type} />{f.name}</Link>
               <span className="text-slate-400">{f.type} · {f.updated}</span>
             </li>
           ))}
           {ws.files.length === 0 && <li className="py-4 text-slate-500">No files yet.</li>}
         </ul>
-        <p className="mt-3 text-xs text-slate-400">Prototype note: only the Document editor is built; other file types are placeholders.</p>
       </section>
 
       <div className="space-y-4">

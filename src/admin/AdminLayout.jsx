@@ -61,6 +61,7 @@ export default function AdminLayout() {
 
         <nav className="space-y-1">
           <NavLink to="/admin" end className={link}>Review accounts</NavLink>
+          <NavLink to="/admin/accounts" className={link}>Manage accounts</NavLink>
           <p className="px-3 py-2 text-sm text-[#6F7C94]" title="Comes after the workspace features">
             Usage (later)
           </p>

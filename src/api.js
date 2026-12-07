@@ -72,6 +72,13 @@ export const adminApi = {
   decline: (id, reason, note) =>
     adminCall(`/admin/verifications/${id}/decline`, { method: "POST", body: { reason, note } }),
 
+  // account management: status is "all", "active", or "disabled"
+  accounts: (status = "all", search = "", page = 1) =>
+    adminCall(`/admin/accounts?status=${status}&search=${encodeURIComponent(search)}&page=${page}`),
+  disableAccount: (id, reason) =>
+    adminCall(`/admin/accounts/${id}/disable`, { method: "POST", body: { reason } }),
+  enableAccount: (id) => adminCall(`/admin/accounts/${id}/enable`, { method: "POST" }),
+
   // <img src> can't send a token, so fetch the file and turn it into a local URL
   proofUrl: async (id) => {
     const res = await fetch(`${BASE}/admin/verifications/${id}/proof`, {
@@ -157,4 +164,7 @@ export const workspaceApi = {
   addMember: (id, email, role) => studentCall(`/workspaces/${id}/members`, { method: "POST", body: { email, role } }),
   setRole: (id, mid, role) => studentCall(`/workspaces/${id}/members/${mid}`, { method: "PATCH", body: { role } }),
   removeMember: (id, mid) => studentCall(`/workspaces/${id}/members/${mid}`, { method: "DELETE" }),
+
+  aiChat: (id, message, history, fileId) =>
+    studentCall(`/workspaces/${id}/ai/chat`, { method: "POST", body: { message, history, ...(fileId ? { file_id: Number(fileId) } : {}) } }),
 };

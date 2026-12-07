@@ -2,6 +2,7 @@ import { NavLink, Outlet, Navigate, useMatch, useNavigate } from "react-router-d
 import { LayoutDashboard, FolderOpen, FileText, ListChecks, Sparkles, Users, ChevronLeft, LogOut } from "lucide-react";
 import { useStore } from "../store";
 import ThemeToggle from "./ThemeToggle";
+import QuickTools from "./QuickTools";
 
 export default function MobileShell() {
   const { user, logout, getWs } = useStore();
@@ -44,6 +45,7 @@ export default function MobileShell() {
           </div>
         )}
         <div className="flex items-center gap-2">
+          <QuickTools />
           <ThemeToggle />
           <button className="btn-ghost" aria-label="Log out" onClick={() => { logout(); nav("/login"); }}>
             <LogOut className="h-4 w-4" />
