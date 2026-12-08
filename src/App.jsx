@@ -1,5 +1,5 @@
-import { lazy, Suspense } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { lazy, Suspense, useLayoutEffect } from "react";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Shell from "./components/Shell";
 import WorkspaceLayout from "./components/WorkspaceLayout";
 import Auth from "./pages/Auth";
@@ -24,6 +24,12 @@ const Meeting = lazy(() => import("./pages/Meeting"));
 export default function App() {
   const mobile = useIsMobile();
   const Layout = mobile ? MobileShell : Shell;
+  const { pathname } = useLocation();
+  const isAdmin = /^\/admin(\/|$)/i.test(pathname);
+  // The admin pages are designed for light mode only; the saved student theme is left untouched.
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle("dark", !isAdmin && localStorage.getItem("sw_theme") === "dark");
+  }, [isAdmin]);
   return (
     <Routes>
       <Route path="/login" element={<Auth key="login" mode="login" />} />

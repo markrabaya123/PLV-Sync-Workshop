@@ -147,6 +147,13 @@ export function checkProofFile(file) {
   return "";
 }
 
+// ---------- notifications ----------
+export const notificationApi = {
+  list: () => studentCall("/notifications"),
+  read: (id) => studentCall(`/notifications/${id}/read`, { method: "POST" }),
+  readAll: () => studentCall("/notifications/read-all", { method: "POST" }),
+};
+
 // ---------- workspace API (needs an approved student) ----------
 export const workspaceApi = {
   list: () => studentCall("/workspaces"),

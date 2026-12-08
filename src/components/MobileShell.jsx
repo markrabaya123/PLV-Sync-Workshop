@@ -3,6 +3,7 @@ import { LayoutDashboard, FolderOpen, FileText, ListChecks, Sparkles, Users, Che
 import { useStore } from "../store";
 import ThemeToggle from "./ThemeToggle";
 import QuickTools from "./QuickTools";
+import Notifications from "./Notifications";
 
 export default function MobileShell() {
   const { user, logout, getWs } = useStore();
@@ -48,6 +49,7 @@ export default function MobileShell() {
         <div className="flex items-center gap-2">
           <QuickTools />
           <ThemeToggle />
+          <Notifications />
           <button className="btn-ghost" aria-label="Log out" onClick={() => { logout(); nav("/login"); }}>
             <LogOut className="h-4 w-4" />
           </button>

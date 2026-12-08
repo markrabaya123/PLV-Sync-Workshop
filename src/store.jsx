@@ -97,7 +97,7 @@ export function StoreProvider({ children }) {
   };
 
   const api = {
-    user, workspaces, loaded, error,
+    user, workspaces, loaded, error, reload,
     myId: user?.id,
     clearError: () => setError(""),
 

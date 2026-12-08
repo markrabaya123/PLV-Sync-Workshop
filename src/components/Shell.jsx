@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { NavLink, Outlet, Navigate, useNavigate } from "react-router-dom";
-import { Bell, FolderOpen, LayoutDashboard, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { FolderOpen, LayoutDashboard, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useStore } from "../store";
 import ThemeToggle from "./ThemeToggle";
 import QuickTools from "./QuickTools";
+import Notifications from "./Notifications";
 
 const COLORS = ["#4f46e5", "#0891b2", "#059669", "#d97706", "#db2777", "#7c3aed", "#dc2626", "#0d9488"];
 const colorFor = (name = "") => COLORS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % COLORS.length];
@@ -96,7 +97,7 @@ export default function Shell() {
           <div className="flex items-center gap-3 text-sm">
             <QuickTools />
             <ThemeToggle />
-            <Bell className="h-5 w-5 text-slate-500" />
+            <Notifications />
             <span className="font-medium">{user.name}</span>
             <button className="btn-ghost" onClick={() => { logout(); nav("/login"); }}>Log Out</button>
           </div>
