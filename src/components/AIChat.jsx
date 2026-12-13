@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Copy, Lock, MessageSquarePlus, RefreshCw, Send, Sparkles, X } from "lucide-react";
 import { useStore } from "../store";
 
-// One chat used everywhere: the AI Assistant page and the side panel in all four editors.
+// One chat used everywhere: the AI Assistant page and the side panel in all the editors.
 // The thread belongs to the workspace, so a conversation started in a file continues on the AI page.
 
 // what the student sees first, and the quick prompts, for each kind of file
@@ -41,6 +41,15 @@ export const AI_PRESETS = {
       { label: "What is missing?", prompt: "What steps, decisions or connections might be missing from the diagram I have open?" },
       { label: "Check the logic", prompt: "Check the logic of the diagram I have open. Are there dead ends, loops or unclear decisions?" },
       { label: "How to improve it", prompt: "Suggest how to make the diagram I have open clearer and easier to read." },
+    ],
+  },
+  Code: {
+    intro: "I can read this code. Ask me what it does, why it isn't working, or how to write the next part. I can't run it or change it.",
+    quick: [
+      { label: "Explain this code", prompt: "Explain step by step what the code I have open does, in simple words." },
+      { label: "Find the bug", prompt: "Check the code I have open for bugs. Tell me the line, why it is wrong, and how to fix it." },
+      { label: "How to improve it", prompt: "Suggest how to make the code I have open cleaner and easier to read. Do not rewrite all of it." },
+      { label: "What should I test?", prompt: "Which inputs or cases should I try to check that the code I have open works correctly?" },
     ],
   },
 };
@@ -165,7 +174,7 @@ export function AIChat({ ws, fileId, quick = [], intro, insert, placeholder = "A
 }
 
 // the side panel the editors open from their title bar
-const NOUN = { Document: "document", Spreadsheet: "spreadsheet", Slides: "presentation", Diagram: "diagram" };
+const NOUN = { Document: "document", Spreadsheet: "spreadsheet", Slides: "presentation", Diagram: "diagram", Code: "code" };
 const useWide = () => {
   const [wide, setWide] = useState(() => window.matchMedia("(min-width: 1024px)").matches);
   useEffect(() => {

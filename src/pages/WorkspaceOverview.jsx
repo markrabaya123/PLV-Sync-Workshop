@@ -34,7 +34,7 @@ export default function WorkspaceOverview() {
             </button>
             {open && (
               <div className="absolute right-0 z-10 mt-1 w-44 rounded-lg border bg-white p-1 shadow-lg">
-                {["Document", "Spreadsheet", "Slides", "Diagram"].map((t) => (
+                {["Document", "Spreadsheet", "Slides", "Diagram", "Code"].map((t) => (
                   <button key={t} className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => create(t)}>{t}</button>
                 ))}
               </div>

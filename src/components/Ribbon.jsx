@@ -10,6 +10,7 @@ export const ACCENTS = {
   spreadsheet: "#217346",
   presentation: "#d24726",
   diagram: "#00796b",
+  code: "#5b3a9e",
 };
 
 // ---------- title bar ----------
