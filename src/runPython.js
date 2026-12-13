@@ -71,7 +71,7 @@ function createSandbox() {
         const name = String(m.name);
         const file = /^[\w.+-]+$/.test(name) ? getFile(name) : Promise.reject(new Error("bad name"));
         file.catch(() => null).then((bytes) => post({ name, bytes }));
-      } else if (["status", "out", "limit", "done"].includes(m?.type)) report(m);
+      } else if (["status", "out", "input", "limit", "done"].includes(m?.type)) report(m);
     }
   };
   window.addEventListener("message", onMessage);
@@ -84,6 +84,7 @@ function createSandbox() {
       early.splice(0).forEach(onEvent);
       started.then((ok) => ok && post({ code, stdin, runner }));
     },
+    type(line) { post({ line }); },
     close() {
       listener = null;
       window.removeEventListener("message", onMessage);
@@ -103,6 +104,9 @@ function createSandbox() {
   }).finally(() => clearTimeout(slow));
   return box;
 }
+
+// Whether a program can wait for typing in the console. Other browsers get an Input box to fill in before the run.
+export const canType = "Suspending" in WebAssembly;
 
 // Python takes a few seconds to start, so after the first run the next one is prepared while the student edits.
 let spare = null;

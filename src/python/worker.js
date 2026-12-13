@@ -1,11 +1,12 @@
 // Runs Python off the main thread, so an endless loop can't freeze the page and Stop can end it.
 // Loaded as text by runPython.js and started inside the sandboxed frame.
-// Messages in: { files, cdn } to get Python ready, { name, bytes } for a library, then { code, stdin, runner } once.
+// Messages in: { files, cdn } to get Python ready, { name, bytes } for a library, { code, stdin, runner } once,
+// then { line } for each answer typed in the console (null = no more input).
 const MAX_OUTPUT = 200000; // characters
 
 const send = (type, rest) => self.postMessage({ type, ...rest });
 const waiting = {}; // libraries asked for, by file name
-let setFiles, setJob;
+let setFiles, setJob, setLine;
 const filesReady = new Promise((r) => { setFiles = r; });
 const jobReady = new Promise((r) => { setJob = r; });
 
@@ -13,6 +14,7 @@ self.onmessage = ({ data }) => {
   if (data.files) setFiles(data);
   else if (data.name) waiting[data.name]?.(data.bytes);
   else if (typeof data.code === "string") setJob(data);
+  else if ("line" in data) setLine?.(data.line);
 };
 
 async function load({ files, cdn }) {
@@ -64,7 +66,11 @@ async function run(py, { code, stdin, runner }) {
   send("status", { text: "Running…" });
   py.globals.set("source", code);
   py.globals.set("typed", stdin);
-  py.runPython(runner, { filename: "<runner>" });
+  // pausing Python until a line is typed needs WebAssembly stack switching (Chrome and Edge 137+)
+  const canWait = "Suspending" in WebAssembly;
+  const ask = () => new Promise((r) => { setLine = r; send("input"); });
+  py.globals.set("ask", canWait ? ask : undefined);
+  await py.runPythonAsync(runner, { filename: "<runner>" });
 }
 
 (async () => {

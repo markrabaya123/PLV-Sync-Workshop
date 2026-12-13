@@ -1,21 +1,58 @@
-# Runs the student's main.py inside Pyodide. `source` and `typed` (the Input box) are set by worker.js.
+# Runs the student's main.py inside Pyodide. worker.js sets `source`, `ask` and `typed`:
+# `ask` waits for a line typed in the console; browsers that can't wait get None and use `typed` (the Input box).
 import builtins
 import io
 import sys
 import traceback
 
-sys.stdin = io.StringIO(typed)
+
+class _Keyboard(io.TextIOBase):
+    """sys.stdin: every line comes from the console while the program waits."""
+
+    def __init__(self):
+        self._left = ""
+        self._ended = False
+
+    def readable(self):
+        return True
+
+    def isatty(self):
+        return True
+
+    def readline(self, size=-1):
+        if not self._left and not self._ended:
+            from pyodide.ffi import run_sync
+
+            sys.stdout.flush()
+            line = run_sync(ask())
+            if isinstance(line, str):
+                self._left = line + "\n"
+            else:
+                self._ended = True  # Ctrl+D
+        end = len(self._left) if size is None or size < 0 else size
+        line, self._left = self._left[:end], self._left[end:]
+        return line
+
+    def read(self, size=-1):
+        if size is not None and size >= 0:
+            return self.readline(size)
+        return "".join(iter(self.readline, ""))
 
 
-# works like a terminal: shows the prompt, then the answer taken from the Input box
+_live = ask is not None
+sys.stdin = _Keyboard() if _live else io.StringIO(typed)
+
+
+# works like a terminal: shows the prompt, then waits for the answer
 def _input(prompt=""):
     print(prompt, end="", flush=True)
     line = sys.stdin.readline()
     if not line:
         print()
-        raise EOFError("input() has nothing to read. Type your answers in the Input box, one per line, then Run again.")
+        raise EOFError("input() has nothing to read" + ("" if _live else ". Type your answers in the Input box, one per line, then Run again."))
     line = line.rstrip("\n")
-    print(line)
+    if not _live:
+        print(line)  # the console already shows what was typed live
     return line
 
 

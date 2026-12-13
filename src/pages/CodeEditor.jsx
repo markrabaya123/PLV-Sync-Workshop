@@ -108,7 +108,7 @@ function Inner({ ws, file, init, canEdit }) {
   const [saved, setSaved] = useState("Saved");
   const isPython = lang === "python";
   const canRun = lang === "web" || isPython;
-  // the last run; url is the page to show (Web only). Python shows its Input box before the first run.
+  // the last run; url is the page to show (Web only). Python shows its console before the first run.
   const [output, setOutput] = useState(isPython ? { id: 0, running: false, url: null, files: init.files, stdin: "" } : null);
   const runCount = useRef(0);
   const [stdin, setStdin] = useState("");
@@ -247,7 +247,7 @@ function Inner({ ws, file, init, canEdit }) {
 
       {mobile && output && (
         <div className="flex border-b bg-slate-50">
-          {[[true, "Code"], [false, "Output"]].map(([code, label]) => (
+          {[[true, "Code"], [false, isPython ? "Console" : "Output"]].map(([code, label]) => (
             <button key={label} type="button" aria-pressed={showCode === code} onClick={() => setShowCode(code)}
               className={`flex-1 border-b-2 py-2 text-sm ${showCode === code ? "font-medium" : "border-transparent text-slate-500"}`}
               style={showCode === code ? { borderColor: PURPLE } : undefined}>{label}</button>
