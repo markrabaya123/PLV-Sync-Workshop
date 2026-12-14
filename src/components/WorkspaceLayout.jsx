@@ -22,7 +22,7 @@ return (
             <NavLink to={`/w/${id}`} end className={tab}>Overview</NavLink>
             <NavLink to={`/w/${id}/board`} className={tab}>Task Board</NavLink>
             <NavLink to={`/w/${id}/meeting`} className={tab}>Meeting</NavLink>
-            <NavLink to={`/w/${id}/ai`} className={tab}>AI Assistant</NavLink>
+            {ws.myRole !== "Viewer" && <NavLink to={`/w/${id}/ai`} className={tab}>AI Assistant</NavLink>}
             <NavLink to={`/w/${id}/members`} className={tab}>Members</NavLink>
           </div>
         </>

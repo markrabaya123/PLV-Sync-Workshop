@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useStore } from "../store";
 import ReceivedInvitations from "../invitations/ReceivedInvitations";
 import { byPriority, daysLeft } from "../tasks/priority";
+import SearchBox from "../search/SearchBox";
 import { taskLink } from "../tasks/taskLink";
 import { PriorityMark, UrgencyBadge } from "../tasks/TaskBadges";
 import TaskIcon from "../tasks/TaskIcon";
@@ -16,7 +17,8 @@ export default function Dashboard() {
   // overdue or due within 3 days, with nobody on it
   const orphans = pending.filter((t) => !t.assignee && t.due && daysLeft(t.due) <= 3).sort(byPriority);
   const open = (t) => taskLink(t.ws.id, t) ?? `/w/${t.ws.id}/board`;
-  const recent = active.flatMap((w) => w.files.map((f) => ({ ...f, ws: w }))).slice(0, 5);
+  const recent = active.flatMap((w) => w.files.map((f) => ({ ...f, ws: w })))
+    .sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at)).slice(0, 5);
 
   return (
     <div className="space-y-6">
@@ -24,6 +26,9 @@ export default function Dashboard() {
         <h1 className="text-2xl font-bold">Welcome, {user.name}</h1>
         <Link to="/workspaces" className="btn-primary"><Plus className="mr-1 h-4 w-4" />New Workspace</Link>
       </div>
+
+      {/* on larger screens the search is in the header */}
+      <SearchBox className="md:hidden" />
 
       <ReceivedInvitations className="card !p-0" />
 
@@ -70,7 +75,7 @@ export default function Dashboard() {
           <ul className="space-y-2 text-sm">
             {recent.map((f) => (
               <li key={f.id} className="flex justify-between">
-                <Link to={f.type === "Document" ? `/w/${f.ws.id}/doc/${f.id}` : `/w/${f.ws.id}`} className="flex items-center gap-2 hover:text-brand-600">
+                <Link to={`/w/${f.ws.id}/doc/${f.id}`} className="flex items-center gap-2 hover:text-brand-600">
                     <FileIcon type={f.type} />{f.name}
                     {f.new_comments > 0 && <span className="rounded-full bg-red-600 px-2 text-xs font-semibold text-white">{f.new_comments} new</span>}
                 </Link>

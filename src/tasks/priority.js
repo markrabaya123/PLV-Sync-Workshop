@@ -7,6 +7,8 @@ export function daysLeft(due) {
   return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
 }
 
+export const isOverdue = (t) => t.status !== "Done" && !!t.due && daysLeft(t.due) < 0;
+
 export function urgencyOf(t) {
   if (!t.due || t.status === "Done") return null;
   const n = daysLeft(t.due);

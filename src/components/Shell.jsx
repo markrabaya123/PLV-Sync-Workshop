@@ -5,6 +5,7 @@ import { useStore } from "../store";
 import ThemeToggle from "./ThemeToggle";
 import QuickTools from "./QuickTools";
 import Notifications from "./Notifications";
+import SearchBox from "../search/SearchBox";
 
 const COLORS = ["#4f46e5", "#0891b2", "#059669", "#d97706", "#db2777", "#7c3aed", "#dc2626", "#0d9488"];
 const colorFor = (name = "") => COLORS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % COLORS.length];
@@ -92,7 +93,7 @@ export default function Shell() {
             >
               {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
             </button>
-            <input className="input max-w-xs" placeholder="Search in workspace…" />
+            <SearchBox className="w-full max-w-xs" />
           </div>
           <div className="flex items-center gap-3 text-sm">
             <QuickTools />

@@ -180,7 +180,7 @@ export function StoreProvider({ children }) {
       optimistic(
         () => upd(wid, (w) => ({
           ...w,
-          files: w.files.map((f) => (f.id === sid(fid) ? { ...f, content, updated: "Just now" } : f)),
+          files: w.files.map((f) => (f.id === sid(fid) ? { ...f, content, updated: "Just now", updated_at: new Date().toISOString() } : f)),
         })),
         () => workspaceApi.saveFile(wid, fid, content)
       ),

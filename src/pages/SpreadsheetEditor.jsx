@@ -54,6 +54,9 @@ function parse(content) {
   return blankSheets();
 }
 
+// FortuneSheet's own starting selection is incomplete and shows as "A1:NaN", so start every sheet on A1
+const withSelection = (sheets) => sheets.map((s) => ({ ...s, luckysheet_select_save: [{ row: [0, 0], column: [0, 0] }] }));
+
 // FortuneSheet reports a grid (data); we store only the filled cells (celldata)
 function toStorable(sheets) {
   return sheets.map((s) => {
@@ -119,7 +122,7 @@ function Editor({ ws, file, canEdit }) {
 
   const { part } = useLinkedTask(ws, file); // the sheet a task points to
   const [initial, setInitial] = useState(() => {
-    const sheets = parse(file.content);
+    const sheets = withSelection(parse(file.content));
     return part ? sheets.map((s) => ({ ...s, status: s.name === part ? 1 : 0 })) : sheets;
   });
   const [version, setVersion] = useState(0); // changing this reloads the grid (used after an import)
@@ -219,7 +222,7 @@ function Editor({ ws, file, canEdit }) {
     try {
       const sheets = await importXlsx(f);
       if (!sheets.length) return;
-      setInitial(sheets);
+      setInitial(withSelection(sheets));
       setVersion((v) => v + 1);
       latest.current = sheets;
       flush();

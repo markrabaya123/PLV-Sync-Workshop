@@ -187,11 +187,11 @@ export default function Workspaces() {
               <div key={w.id} className="card relative flex flex-wrap items-center gap-3 py-2 transition hover:shadow-md">
                 {title(w)}
                 <div className="order-last w-full md:order-none md:w-auto">{stats(w)}</div>
-                {dots(w)}
+                {w.myRole === "Owner" && dots(w)}
               </div>
             ) : (
               <div key={w.id} className="card relative flex flex-col gap-3 transition hover:shadow-md">
-                <div className="flex items-start gap-1">{title(w)}{dots(w)}</div>
+                <div className="flex items-start gap-1">{title(w)}{w.myRole === "Owner" && dots(w)}</div>
                 {stats(w)}
               </div>
             )
