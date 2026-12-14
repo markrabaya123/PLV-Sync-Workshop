@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { X } from "lucide-react";
+import { cut } from "../cut";
 import FilePartField from "./FilePartField";
 import { currentPart } from "./fileParts";
 import IconPicker from "./IconPicker";
@@ -33,7 +34,7 @@ export default function TaskDialog({ task, quote, defaultTitle = "", status = "T
   const [form, setForm] = useState(() => (
     task
       ? { ...toForm(task), ...currentPart(files?.find((f) => f.id === String(task.file_id)), task) }
-      : { ...toForm(), title: defaultTitle.slice(0, 200) }
+      : { ...toForm(), title: cut(defaultTitle, 200) }
   ));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

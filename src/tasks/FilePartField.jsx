@@ -3,6 +3,9 @@ import { partsOf } from "./fileParts";
 
 const PART_NAMES = { Document: "Section", Spreadsheet: "Sheet", Slides: "Slide", Diagram: "Shape", Code: "Code file" };
 
+// a removed section and the one now in its place share a ref, so the label is needed to tell them apart
+const keyOf = (p) => `${p.ref}|${p.label}`;
+
 // Picks the file that needs changes, then which part of it.
 // value is { file_id, part_ref, part_label }, with "" meaning not set.
 export default function FilePartField({ files, value, onChange }) {
@@ -10,7 +13,7 @@ export default function FilePartField({ files, value, onChange }) {
   const parts = useMemo(() => {
     const found = file ? partsOf(file) : [];
     // keep showing a saved part that is no longer in the file
-    const gone = value.part_ref && !found.some((p) => p.ref === value.part_ref);
+    const gone = value.part_ref && !found.some((p) => p.ref === value.part_ref && p.label === value.part_label);
     return gone ? [{ ref: value.part_ref, label: value.part_label }, ...found] : found;
   }, [file, value.part_ref, value.part_label]);
 
@@ -30,11 +33,14 @@ export default function FilePartField({ files, value, onChange }) {
           {PART_NAMES[file.type] ?? "Part"}
           <select
             className="input mt-1"
-            value={value.part_ref}
-            onChange={(e) => onChange({ ...value, part_ref: e.target.value, part_label: parts.find((p) => p.ref === e.target.value)?.label ?? "" })}
+            value={value.part_ref && keyOf({ ref: value.part_ref, label: value.part_label })}
+            onChange={(e) => {
+              const part = parts.find((p) => keyOf(p) === e.target.value);
+              onChange({ ...value, part_ref: part?.ref ?? "", part_label: part?.label ?? "" });
+            }}
           >
             <option value="">Whole file</option>
-            {parts.map((p) => <option key={p.ref} value={p.ref}>{p.option ?? p.label}</option>)}
+            {parts.map((p) => <option key={keyOf(p)} value={keyOf(p)}>{p.option ?? p.label}</option>)}
           </select>
         </label>
       )}

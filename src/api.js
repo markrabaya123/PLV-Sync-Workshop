@@ -40,7 +40,7 @@ export async function request(path, { method = "GET", body, token, form } = {}) 
   try {
     res = await fetch(`${BASE}${path}`, { method, headers, body: payload });
   } catch {
-    throw Object.assign(new Error("Can't reach the server. Is php artisan serve running?"), { status: 0 });
+    throw Object.assign(new Error("Can't reach the server. Check your internet and try again in a minute."), { status: 0 });
   }
 
   const data = await res.json().catch(() => ({}));
@@ -175,6 +175,7 @@ export const workspaceApi = {
   remove: (id) => studentCall(`/workspaces/${id}`, { method: "DELETE" }),
 
   addFile: (id, type, name) => studentCall(`/workspaces/${id}/files`, { method: "POST", body: { type, name } }),
+  getFile: (id, fid) => studentCall(`/workspaces/${id}/files/${fid}`),
   saveFile: (id, fid, content) => studentCall(`/workspaces/${id}/files/${fid}`, { method: "PATCH", body: { content } }),
 
   listComments: (id, fid) => studentCall(`/workspaces/${id}/files/${fid}/comments`),

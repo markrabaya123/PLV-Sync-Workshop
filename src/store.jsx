@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { getToken, getUser, saveSession, clearSession, studentApi, workspaceApi, invitationApi } from "./api";
 
 const Ctx = createContext();
@@ -56,6 +56,7 @@ export function StoreProvider({ children }) {
   const [thinking, setThinking] = useState({}); // workspaces waiting for an AI answer
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
+  const saving = useRef(new Map()); // file id -> its last save, so reopening a file can wait for it
 
   const fail = useCallback((e) => {
     if (e.status === 401) {
@@ -176,14 +177,22 @@ export function StoreProvider({ children }) {
         return null;
       }
     },
-    saveFile: (wid, fid, content) =>
-      optimistic(
+    openFile: (wid, fid) => attempt(async () => {
+      await saving.current.get(sid(fid));
+      const fresh = normFile(await workspaceApi.getFile(wid, fid));
+      upd(wid, (w) => ({ ...w, files: w.files.map((f) => (f.id === fresh.id ? { ...f, ...fresh } : f)) }));
+    }),
+    saveFile: (wid, fid, content) => {
+      const done = optimistic(
         () => upd(wid, (w) => ({
           ...w,
           files: w.files.map((f) => (f.id === sid(fid) ? { ...f, content, updated: "Just now", updated_at: new Date().toISOString() } : f)),
         })),
         () => workspaceApi.saveFile(wid, fid, content)
-      ),
+      );
+      saving.current.set(sid(fid), done);
+      return done;
+    },
 
     markCommentsSeen: (wid, fid, lastId) => {
       upd(wid, (w) => ({ ...w, files: w.files.map((f) => (f.id === sid(fid) ? { ...f, new_comments: 0 } : f)) }));

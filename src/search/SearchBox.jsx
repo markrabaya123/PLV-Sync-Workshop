@@ -32,6 +32,10 @@ export default function SearchBox({ className = "" }) {
     setOpen(false);
     setText("");
   };
+  // close when the Tab key moves on to something else
+  const leave = (e) => {
+    if (e.relatedTarget && !box.current.contains(e.relatedTarget)) setOpen(false);
+  };
   // Enter opens the first result
   const submit = (e) => {
     e.preventDefault();
@@ -41,7 +45,7 @@ export default function SearchBox({ className = "" }) {
   };
 
   return (
-    <form ref={box} role="search" onSubmit={submit} onKeyDown={(e) => e.key === "Escape" && setOpen(false)} className={`relative ${className}`}>
+    <form ref={box} role="search" onSubmit={submit} onKeyDown={(e) => e.key === "Escape" && setOpen(false)} onBlur={leave} className={`relative ${className}`}>
       <input
         className="input"
         placeholder="Search files and tasks…"

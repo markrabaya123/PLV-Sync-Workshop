@@ -1,8 +1,10 @@
+import { cut } from "../cut";
+
 // The parts of a file a task can point to, per file type.
 // Each part is { ref, label, option? }: ref finds it again, label is shown on the card, option is the text in the picker.
 
 const MAX_LABEL = 120;
-const clean = (text) => (text || "").replace(/\s+/g, " ").trim().slice(0, MAX_LABEL);
+const clean = (text) => cut((text || "").replace(/\s+/g, " ").trim(), MAX_LABEL);
 
 function readJson(content) {
   try { return JSON.parse(content) ?? {}; } catch { return {}; } // a new file has no content yet
@@ -31,6 +33,14 @@ const READERS = {
 
 export const partsOf = (file) => READERS[file.type]?.(file.content) ?? [];
 
+// True when most of the old words are still there: the text was edited, not replaced by another section.
+function isEditOf(now, before) {
+  const words = (text) => text.toLowerCase().split(" ").filter(Boolean);
+  const left = new Set(words(now));
+  const old = words(before ?? "");
+  return old.filter((w) => left.has(w)).length > old.length / 2;
+}
+
 // Where the task's part is now, as a ref, or null when it is gone.
 export function locatePart(file, task) {
   if (!task?.part_ref) return null;
@@ -41,7 +51,8 @@ export function locatePart(file, task) {
   // text moves as a document grows, so look for the same words nearest to the old place first
   const distance = (p) => Math.abs(Number(p.ref) - Number(task.part_ref));
   const [nearest] = parts.filter((p) => p.label === task.part_label).sort((a, b) => distance(a) - distance(b));
-  return (nearest ?? samePlace)?.ref ?? null;
+  if (nearest) return nearest.ref;
+  return samePlace && isEditOf(samePlace.label, task.part_label) ? samePlace.ref : null;
 }
 
 // The task's part as it is in the file today, for the edit form. A part that is gone is returned as it was saved.

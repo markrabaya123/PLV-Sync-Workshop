@@ -70,6 +70,10 @@ function toStorable(sheets) {
   });
 }
 
+// FortuneSheet reports a change when a file only opens, or when another sheet is viewed.
+// This text stays the same in both cases, so it tells whether there is anything to save.
+const fingerprint = (sheets) => JSON.stringify(toStorable(sheets).map((s) => ({ ...s, status: 0 })));
+
 function exportXlsx(sheets, fileName) {
   const wb = XLSX.utils.book_new();
   sheets.forEach((s, i) => {
@@ -134,15 +138,20 @@ function Editor({ ws, file, canEdit }) {
   const [showTabs, setShowTabs] = useState(true);
   const [aiOpen, setAiOpen] = useState(false);
   const latest = useRef(null);
+  const lastSaved = useRef(null);
+  lastSaved.current ??= fingerprint(initial);
   const timer = useRef(null);
 
   const flush = () => {
     clearTimeout(timer.current);
     timer.current = null;
     if (!latest.current) return;
+    const print = fingerprint(latest.current);
+    if (print === lastSaved.current) { setSaved("Saved"); return; }
     const text = JSON.stringify(toStorable(latest.current));
     if (text.length > MAX_CHARS) { setSaved("Too large to save"); return; }
     saveRef.current(ws.id, file.id, text);
+    lastSaved.current = print;
     setSaved("Saved");
   };
 

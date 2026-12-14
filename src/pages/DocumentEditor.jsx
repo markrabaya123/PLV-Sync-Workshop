@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { useStore } from "../store";
 import useLinkedTask from "../tasks/useLinkedTask";
+import { cut } from "../cut";
 import { workspaceApi } from "../api";
 import { AIPanel } from "../components/AIChat";
 import CommentsPanel, { CommentMark, newAnchor, removeAnchor, anchorsIn } from "../components/DocComments";
@@ -254,6 +255,8 @@ function Inner({ ws, file, canEdit }) {
     content: file.content || "",
     editable: canEdit,
     editorProps: { attributes: { class: "editor" } },
+    // the editor rewrites some HTML (tables, links) when it opens a file; that is not an edit to save
+    onCreate: ({ editor }) => { lastSaved.current = editor.getHTML(); },
     onUpdate: ({ editor }) => {
       if (!canEdit) return;
       pending.current = editor.getHTML();
@@ -334,7 +337,7 @@ function Inner({ ws, file, canEdit }) {
 
   const startComment = () => {
     const { from, to } = editor.state.selection;
-    const quote = editor.state.doc.textBetween(from, to, " ").trim().slice(0, 1000);
+    const quote = cut(editor.state.doc.textBetween(from, to, " ").trim(), 1000);
     if (!quote) return;
     if (draft) removeAnchor(editor, draft.anchor);
     const anchor = newAnchor();
