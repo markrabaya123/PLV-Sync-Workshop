@@ -48,7 +48,10 @@ export async function request(path, { method = "GET", body, token, form } = {}) 
   if (!res.ok) {
     // Laravel validation errors come back as { errors: { field: [msg] } }
     const firstError = data.errors ? Object.values(data.errors)[0]?.[0] : null;
-    throw Object.assign(new Error(firstError || data.message || `Request failed (${res.status})`), {
+    // Laravel's own 404 text is written for programmers
+    const gone = res.status === 404 && (!data.message || data.message.startsWith("No query results"));
+    const message = gone ? "This isn't available any more. It may have been deleted." : data.message;
+    throw Object.assign(new Error(firstError || message || `Request failed (${res.status})`), {
       status: res.status,
       data,
     });
@@ -181,6 +184,9 @@ export const workspaceApi = {
   // version is the one the changes were made on; the server answers 409 when there is a newer one
   saveFile: (id, fid, content, version) => studentCall(`/workspaces/${id}/files/${fid}`, { method: "PATCH", body: { content, base_version: version } }),
 
+  renameFile: (id, fid, name) => studentCall(`/workspaces/${id}/files/${fid}`, { method: "PATCH", body: { name } }),
+  removeFile: (id, fid) => studentCall(`/workspaces/${id}/files/${fid}`, { method: "DELETE" }),
+
   presence: (id) => studentCall(`/workspaces/${id}/presence`),
   reportPresence: (id, fid) => studentCall(`/workspaces/${id}/files/${fid}/presence`, { method: "POST" }),
   leaveFile: (id, fid) => studentCall(`/workspaces/${id}/files/${fid}/presence`, { method: "DELETE" }),
@@ -188,6 +194,11 @@ export const workspaceApi = {
   // what others changed in a document since this student last marked it as seen
   openChanges: (id, fid) => studentCall(`/workspaces/${id}/files/${fid}/changes`, { method: "POST" }),
   seenChanges: (id, fid) => studentCall(`/workspaces/${id}/files/${fid}/changes/seen`, { method: "POST" }),
+
+  // earlier versions of a document
+  listVersions: (id, fid) => studentCall(`/workspaces/${id}/files/${fid}/versions`),
+  getVersion: (id, fid, version) => studentCall(`/workspaces/${id}/files/${fid}/versions/${version}`),
+  restoreVersion: (id, fid, version, baseVersion) => studentCall(`/workspaces/${id}/files/${fid}/versions/${version}/restore`, { method: "POST", body: { base_version: baseVersion } }),
 
   listComments: (id, fid) => studentCall(`/workspaces/${id}/files/${fid}/comments`),
   addComment: (id, fid, comment) => studentCall(`/workspaces/${id}/files/${fid}/comments`, { method: "POST", body: comment }),

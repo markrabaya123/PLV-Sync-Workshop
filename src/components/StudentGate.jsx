@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useStore } from "../store";
 import { studentApi, checkProofFile } from "../api";
 import SaveConflictDialog from "../files/SaveConflictDialog";
@@ -9,6 +9,7 @@ import ThemeToggle from "./ThemeToggle";
 export default function StudentGate({ children }) {
   const { user, setUserData, logout, loaded, error, clearError } = useStore();
   const nav = useNavigate();
+  const { pathname } = useLocation();
 
   // refresh the status from the server once per app load
   useEffect(() => {
@@ -29,7 +30,7 @@ export default function StudentGate({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to={pathname === "/" ? "/welcome" : "/login"} replace />;
   if (user.verification_status === "approved") {
     if (!loaded) return <p className="p-6 text-sm text-slate-500">Loading your workspaces…</p>;
     return (

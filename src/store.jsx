@@ -213,6 +213,30 @@ export function StoreProvider({ children }) {
         return null;
       }
     },
+    renameFile: (wid, fid, name) =>
+      optimistic(
+        () => upd(wid, (w) => ({ ...w, files: w.files.map((f) => (f.id === sid(fid) ? { ...f, name } : f)) })),
+        () => workspaceApi.renameFile(wid, fid, name)
+      ),
+    copyFile: async (wid, fid) => {
+      try {
+        await saver.settled(sid(fid)); // so the newest edits are in the copy
+        const { type, name, content } = await workspaceApi.getFile(wid, fid);
+        await createFile(wid, type, `${cut(name, 140)} (copy)`, content);
+      } catch (e) {
+        fail(e);
+      }
+    },
+    deleteFile: (wid, fid) =>
+      optimistic(
+        () => upd(wid, (w) => ({
+          ...w,
+          files: w.files.filter((f) => f.id !== sid(fid)),
+          // the tasks about it stay, without the link
+          tasks: w.tasks.map((t) => (String(t.file_id) === sid(fid) ? { ...t, file_id: null, anchor: null, part_ref: null, part_label: null } : t)),
+        })),
+        () => workspaceApi.removeFile(wid, fid)
+      ),
     openFile: (wid, fid) => attempt(async () => {
       await saver.settled(sid(fid));
       if (saver.isHeld(sid(fid))) return; // the dialog is asking what to do
@@ -230,6 +254,16 @@ export function StoreProvider({ children }) {
       ),
     isBehind: (fid, version) => saver.isBehind(sid(fid), version),
     reloadFile,
+    listVersions: async (wid, fid) => {
+      await saver.settled(sid(fid)); // so the newest edits are in it
+      return workspaceApi.listVersions(wid, fid);
+    },
+    // goes back to an earlier version and opens the file again
+    restoreVersion: (wid, fid, versionId) => attempt(async () => {
+      await saver.settled(sid(fid));
+      await workspaceApi.restoreVersion(wid, fid, versionId, saver.versionOf(sid(fid)));
+      reloadFile(sid(fid));
+    }),
     // choice: "copy" (keep both), "theirs" (use the newer version) or "mine" (replace it)
     resolveConflict: (choice) => attempt(async () => {
       const conflict = conflicts[0];

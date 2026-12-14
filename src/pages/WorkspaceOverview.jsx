@@ -1,10 +1,12 @@
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useStore } from "../store";
-import { Plus, ChevronDown } from "lucide-react";
-import FileIcon from "../components/FileIcon";
+import FileRow from "../files/FileRow";
+import NewFileMenu from "../files/NewFileMenu";
+import { newestFirst } from "../files/newestFirst";
 import useWorkspacePresence from "../presence/useWorkspacePresence";
 import { isOverdue } from "../tasks/priority";
+
+const RECENT = 8; // files shown here; the Files page has them all
 
 // tasks store who they are assigned to by name
 function contribution(tasks, member) {
@@ -13,69 +15,30 @@ function contribution(tasks, member) {
   return `${theirs.filter((t) => t.status === "Done").length} of ${theirs.length} ${theirs.length === 1 ? "task" : "tasks"} done`;
 }
 
-function Here({ people, myId }) {
-  if (people.length === 0) return null;
-  const names = people.map((p) => (p.user_id === myId ? "You" : p.name)).join(", ");
-  return <p className="text-xs font-medium text-green-700">● In this file: {names}</p>;
-}
-
 export default function WorkspaceOverview() {
   const { id } = useParams();
-  const { getWs, addFile, myId } = useStore();
+  const { getWs, myId } = useStore();
   const peopleIn = useWorkspacePresence(id);
-  const nav = useNavigate();
   const ws = getWs(id);
-  const [open, setOpen] = useState(false);
   if (!ws) return <p className="text-sm text-slate-500">This workspace isn't available. It may have been deleted, or you're no longer a member.</p>;
   const done = ws.tasks.filter((t) => t.status === "Done").length;
   const overdue = ws.tasks.filter(isOverdue).length;
+  const recent = [...ws.files].sort(newestFirst).slice(0, RECENT);
   const canEdit = ws.myRole !== "Viewer";
   const pct = ws.tasks.length ? Math.round((done / ws.tasks.length) * 100) : 0;
-
-  const create = async (type) => {
-    setOpen(false);
-    const name = prompt(`${type} name`, `Untitled ${type}`);
-    if (!name) return;
-    const fid = await addFile(id, type, name);
-    if (!fid) return;
-    nav(`/w/${id}/doc/${fid}`);
-  };
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <section className="card lg:col-span-2">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-semibold">Files</h2>
-          {canEdit && <div className="relative">
-            <button className="btn-primary" onClick={() => setOpen(!open)}>
-              <Plus className="mr-1 h-4 w-4" />New File<ChevronDown className="ml-1 h-4 w-4" />
-            </button>
-            {open && (
-              <>
-              <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-              <div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border bg-white p-1 shadow-lg">
-                {["Document", "Spreadsheet", "Slides", "Diagram", "Code"].map((t) => (
-                  <button key={t} className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-slate-100 phone:min-h-11" onClick={() => create(t)}>{t}</button>
-                ))}
-              </div>
-              </>
-            )}
-          </div>}
+          <h2 className="font-semibold">{ws.files.length > RECENT ? "Recent Files" : "Files"}</h2>
+          {canEdit && <NewFileMenu wid={id} />}
         </div>
         <ul className="divide-y text-sm">
-          {ws.files.map((f) => (
-            <li key={f.id} className="relative flex items-center justify-between gap-3 py-2 phone:block phone:py-3">
-              <div className="min-w-0">
-                <Link to={`/w/${id}/doc/${f.id}`} className="flex items-center gap-2 font-medium hover:text-brand-600 phone:text-base phone:after:absolute phone:after:inset-0"><FileIcon type={f.type} /><span className="truncate">{f.name}</span>
-                  {f.new_comments > 0 && <span className="shrink-0 rounded-full bg-red-600 px-2 text-xs font-semibold text-white">{f.new_comments} new</span>}
-                </Link>
-                <Here people={peopleIn(f.id)} myId={myId} />
-              </div>
-              <span className="shrink-0 text-slate-400">{f.type} · {f.updated}</span>
-            </li>
-          ))}
+          {recent.map((f) => <FileRow key={f.id} wid={id} file={f} people={peopleIn(f.id)} myId={myId} />)}
           {ws.files.length === 0 && <li className="py-4 text-slate-500">No files yet.</li>}
         </ul>
+        {ws.files.length > RECENT && <Link to={`/w/${id}/files`} className="mt-2 inline-block text-sm font-medium text-brand-600 hover:underline phone:py-3">See all {ws.files.length} files</Link>}
       </section>
 
       <div className="space-y-4">

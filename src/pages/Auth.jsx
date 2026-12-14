@@ -85,7 +85,7 @@ export default function Auth({ mode }) {
     <div className="min-h-screen bg-slate-50 px-4 py-10">
       <div className={`mx-auto w-full ${isReg ? "max-w-xl" : "max-w-md"}`}>
         <div className="mb-10 flex items-center justify-between">
-          <Brand />
+          <Link to="/welcome" title="About Sync-Workshop"><Brand /></Link>
           <ThemeToggle />
         </div>
 

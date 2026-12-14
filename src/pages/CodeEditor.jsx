@@ -12,6 +12,7 @@ import PythonOutput from "../components/PythonOutput";
 import WebOutput from "../components/WebOutput";
 import { dropPython } from "../runPython";
 import { buildPage } from "../runWeb";
+import { downloadText } from "../exports/download";
 import EditorFrame from "../editor/EditorFrame";
 import { ACCENTS, BigBtn, Check, Group, RB, Ribbon, Row, StatusBar, selectCls } from "../editor/Ribbon";
 import TitleBar from "../editor/TitleBar";
@@ -188,14 +189,7 @@ function Inner({ ws, file, init, canEdit }) {
     v.focus();
     command(v);
   };
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([files.find((f) => f.name === current).text], { type: "text/plain" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = current;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  const download = () => downloadText(files.find((f) => f.name === current).text, current, "text/plain");
 
   const area = workArea(mobile, canEdit);
   const actions = [

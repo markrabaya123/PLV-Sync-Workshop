@@ -20,6 +20,7 @@ return (
           <p className="mb-3 text-sm text-slate-500">{ws.description}</p>
           <div className="mb-6 flex border-b border-slate-200">
             <NavLink to={`/w/${id}`} end className={tab}>Overview</NavLink>
+            <NavLink to={`/w/${id}/files`} className={tab}>Files</NavLink>
             <NavLink to={`/w/${id}/board`} className={tab}>Task Board</NavLink>
             <NavLink to={`/w/${id}/meeting`} className={tab}>Meeting</NavLink>
             {ws.myRole !== "Viewer" && <NavLink to={`/w/${id}/ai`} className={tab}>AI Assistant</NavLink>}

@@ -12,6 +12,8 @@ import { useStore } from "../store";
 import useLinkedTask from "../tasks/useLinkedTask";
 import useIsMobile from "../hooks/useIsMobile";
 import { AIPanel } from "../components/AIChat";
+import ExportDialog from "../exports/ExportDialog";
+import { downloadText } from "../exports/download";
 import EditorFrame from "../editor/EditorFrame";
 import { ACCENTS, BigBtn, Check, ColorMenu, Group, RB, Ribbon, Row, StatusBar, TextBtn, selectCls } from "../editor/Ribbon";
 import TitleBar from "../editor/TitleBar";
@@ -75,7 +77,7 @@ function toStorable(sheets) {
 // This text stays the same in both cases, so it tells whether there is anything to save.
 const fingerprint = (sheets) => JSON.stringify(toStorable(sheets).map((s) => ({ ...s, status: 0 })));
 
-function exportXlsx(sheets, fileName) {
+function toWorkbook(sheets) {
   const wb = XLSX.utils.book_new();
   sheets.forEach((s, i) => {
     const ws = {};
@@ -92,7 +94,7 @@ function exportXlsx(sheets, fileName) {
     const name = (s.name || `Sheet${i + 1}`).replace(/[\\/?*[\]:]/g, "").slice(0, 31) || `Sheet${i + 1}`;
     XLSX.utils.book_append_sheet(wb, ws, name);
   });
-  XLSX.writeFile(wb, `${fileName}.xlsx`);
+  return wb;
 }
 
 async function importXlsx(file) {
@@ -222,7 +224,18 @@ function Editor({ ws, file, canEdit }) {
   const fmtNum = (n) => n.toLocaleString(undefined, { maximumFractionDigits: 4 });
   const sheetCount = (latest.current ?? initial).length;
 
-  const onExport = () => exportXlsx(toStorable(latest.current ?? initial), file.name);
+  const [exporting, setExporting] = useState(false);
+  const toCsv = () => {
+    const sheets = toStorable(latest.current ?? initial);
+    const open = sheets.find((s) => s.name === wb.current?.getSheet()?.name) ?? sheets[0];
+    const book = toWorkbook([open]);
+    return XLSX.utils.sheet_to_csv(book.Sheets[book.SheetNames[0]]);
+  };
+  const formats = [
+    { id: "xlsx", label: "Excel (.xlsx)", hint: "Every sheet, with the formulas. Colors and bold text are left out.", run: (name) => XLSX.writeFile(toWorkbook(toStorable(latest.current ?? initial)), `${name}.xlsx`) },
+    // the first character tells Excel to read letters like ñ correctly
+    { id: "csv", label: "Plain table (.csv)", hint: "Only the sheet you have open, without formulas.", run: (name) => downloadText(`\uFEFF${toCsv()}`, `${name}.csv`, "text/csv") },
+  ];
 
   const onImport = async (e) => {
     const f = e.target.files?.[0];
@@ -315,12 +328,13 @@ function Editor({ ws, file, canEdit }) {
   const area = workArea(mobile, canEdit);
   const actions = [
     canEdit && { label: "Import", icon: Upload, accept: ".xlsx,.xls,.csv", onFile: onImport },
-    { label: "Export", icon: Download, onClick: onExport },
+    { label: "Export", icon: Download, onClick: () => setExporting(true) },
     canEdit && { label: "AI Assistant", icon: Sparkles, onClick: () => setAiOpen(!aiOpen), pressed: aiOpen },
   ];
 
   return (
     <EditorFrame title={<TitleBar color={GREEN} backTo={`/w/${ws.id}`} backLabel={ws.name} icon={FileSpreadsheet} name={file.name} status={canEdit ? saved : "View only"} actions={actions} />}>
+      {exporting && <ExportDialog name={file.name} formats={formats} onClose={() => setExporting(false)} />}
       {/* tabs + ribbon */}
       {canEdit && (
         <Ribbon tabs={tabs} active={tab} onChange={setTab} color={GREEN}>

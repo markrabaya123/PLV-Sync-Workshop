@@ -8,6 +8,8 @@ import Profile from "./pages/Profile";
 import Workspaces from "./pages/Workspaces";
 import WorkspaceOverview from "./pages/WorkspaceOverview";
 import FileEditor from "./pages/FileEditor";
+import Files from "./pages/Files";
+import Landing from "./pages/Landing";
 import Kanban from "./pages/Kanban";
 import AIAssistant from "./pages/AIAssistant";
 import Members from "./pages/Members";
@@ -34,6 +36,7 @@ export default function App() {
   }, [isAdmin]);
   return (
     <Routes>
+      <Route path="/welcome" element={<Landing />} />
       <Route path="/login" element={<Auth key="login" mode="login" />} />
       <Route path="/register" element={<Auth key="register" mode="register" />} />
       <Route path="/admin/login" element={<AdminLogin />} />
@@ -47,6 +50,7 @@ export default function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/w/:id" element={<WorkspaceLayout />}>
           <Route index element={<WorkspaceOverview />} />
+          <Route path="files" element={<Files />} />
           <Route path="board" element={<Kanban />} />
           <Route path="ai" element={<AIAssistant />} />
           <Route path="members" element={<Members />} />

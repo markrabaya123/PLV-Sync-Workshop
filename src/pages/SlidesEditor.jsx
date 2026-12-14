@@ -5,6 +5,7 @@ import { useStore } from "../store";
 import useLinkedTask from "../tasks/useLinkedTask";
 import useIsMobile from "../hooks/useIsMobile";
 import { AIPanel } from "../components/AIChat";
+import ExportDialog from "../exports/ExportDialog";
 import EditorFrame from "../editor/EditorFrame";
 import { ACCENTS, BigBtn, Group, Ribbon, Row, Stack, StatusBar, TextBtn } from "../editor/Ribbon";
 import TitleBar from "../editor/TitleBar";
@@ -233,7 +234,7 @@ function Inner({ ws, file, canEdit }) {
   const [presenting, setPresenting] = useState(false);
   const [presentFrom, setPresentFrom] = useState(0);
   const [docMenu, setDocMenu] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [tab, setTab] = useState("home");
   const [aiOpen, setAiOpen] = useState(false);
   const lastSaved = useRef(JSON.stringify(deck));
@@ -310,12 +311,9 @@ function Inner({ ws, file, canEdit }) {
     setSel(idx + 1);
   };
 
-  const onExport = async () => {
-    setBusy(true);
-    try { await exportPptx(deck, file.name); }
-    catch { alert("Couldn't export the presentation."); }
-    setBusy(false);
-  };
+  const formats = [
+    { id: "pptx", label: "PowerPoint (.pptx)", hint: "With the theme and your speaker notes.", run: (name) => exportPptx(deck, name) },
+  ];
   const present = (from) => { setPresentFrom(from); setPresenting(true); };
 
   const docs = ws.files.filter((f) => f.type === "Document");
@@ -327,13 +325,14 @@ function Inner({ ws, file, canEdit }) {
   const actions = [
     canEdit && { label: "AI Assistant", icon: Sparkles, onClick: () => setAiOpen(!aiOpen), pressed: aiOpen },
     { label: "Present", icon: Play, onClick: () => present(0), onBar: true },
-    { label: busy ? "Exporting…" : "Export PPTX", icon: Download, onClick: onExport, disabled: busy },
+    { label: "Export", icon: Download, onClick: () => setExporting(true) },
   ];
 
   const newSlideBtn = <BigBtn icon={Plus} label="New slide" onClick={addSlide} />;
 
   return (
     <EditorFrame title={<TitleBar color={ORANGE} backTo={`/w/${ws.id}`} backLabel={ws.name} icon={Presentation} name={file.name} status={canEdit ? saved : "View only"} actions={actions} />}>
+      {exporting && <ExportDialog name={file.name} formats={formats} onClose={() => setExporting(false)} />}
       {presenting && <Present slides={deck.slides} t={t} start={presentFrom} onExit={() => setPresenting(false)} />}
 
       {/* tabs + ribbon */}

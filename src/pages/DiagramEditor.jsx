@@ -5,12 +5,14 @@ import {
   ConnectionMode, MarkerType, addEdge, applyNodeChanges, applyEdgeChanges, useReactFlow, useViewport,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { toPng } from "html-to-image";
+import { toJpeg, toPng } from "html-to-image";
 import { Circle, Diamond, Download, Maximize, Redo2, RectangleHorizontal, Sparkles, Square, StickyNote, Trash2, Undo2, Workflow, ZoomIn, ZoomOut } from "lucide-react";
 import { useStore } from "../store";
 import useLinkedTask from "../tasks/useLinkedTask";
 import useIsMobile from "../hooks/useIsMobile";
 import { AIPanel } from "../components/AIChat";
+import ExportDialog from "../exports/ExportDialog";
+import { downloadUrl } from "../exports/download";
 import EditorFrame from "../editor/EditorFrame";
 import { ACCENTS, BigBtn, Check, Group, RB, Ribbon, Row, StatusBar, TextBtn, selectCls } from "../editor/Ribbon";
 import TitleBar from "../editor/TitleBar";
@@ -218,25 +220,21 @@ function Inner({ ws, file, canEdit }) {
     setEdges((es) => es.filter((e) => !e.selected && !gone.has(e.source) && !gone.has(e.target)));
   };
 
-  const onExport = async () => {
-    if (!wrapRef.current) return;
+  const [exporting, setExporting] = useState(false);
+  const toImage = async (draw) => {
     setNodes((ns) => ns.map((n) => ({ ...n, selected: false })));
     setEdges((es) => es.map((e) => ({ ...e, selected: false })));
     await new Promise((r) => setTimeout(r, 80));
-    try {
-      const url = await toPng(wrapRef.current, {
-        backgroundColor: "#ffffff",
-        pixelRatio: 2,
-        filter: (n) => !(n.classList && ["react-flow__minimap", "react-flow__controls", "react-flow__panel"].some((c) => n.classList.contains(c))),
-      });
-      const a = document.createElement("a");
-      a.download = `${file.name}.png`;
-      a.href = url;
-      a.click();
-    } catch {
-      alert("Couldn't export the image.");
-    }
+    return draw(wrapRef.current, {
+      backgroundColor: "#ffffff",
+      pixelRatio: 2,
+      filter: (n) => !(n.classList && ["react-flow__minimap", "react-flow__controls", "react-flow__panel"].some((c) => n.classList.contains(c))),
+    });
   };
+  const formats = [
+    { id: "png", label: "Picture (.png)", hint: "The sharpest. Good for papers and slides.", run: async (name) => downloadUrl(await toImage(toPng), `${name}.png`) },
+    { id: "jpg", label: "Picture (.jpg)", hint: "For places that don't take PNG.", run: async (name) => downloadUrl(await toImage(toJpeg), `${name}.jpg`) },
+  ];
 
   // ----- what is selected (the ribbon shows the matching options) -----
   const selNodes = nodes.filter((n) => n.selected);
@@ -260,12 +258,13 @@ function Inner({ ws, file, canEdit }) {
 
   const area = workArea(mobile, canEdit);
   const actions = [
-    { label: "Export PNG", icon: Download, onClick: onExport },
+    { label: "Export", icon: Download, onClick: () => setExporting(true) },
     canEdit && { label: "AI Assistant", icon: Sparkles, onClick: () => setAiOpen(!aiOpen), pressed: aiOpen },
   ];
 
   return (
     <EditorFrame title={<TitleBar color={TEAL} backTo={`/w/${ws.id}`} backLabel={ws.name} icon={Workflow} name={file.name} status={canEdit ? saved : "View only"} actions={actions} />}>
+      {exporting && <ExportDialog name={file.name} formats={formats} onClose={() => setExporting(false)} />}
       {/* tabs + ribbon */}
       {canEdit && (
         <Ribbon tabs={tabs} active={tab} onChange={setTab} color={TEAL}>

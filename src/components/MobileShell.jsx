@@ -19,7 +19,8 @@ export default function MobileShell() {
 
   const tabs = ws
     ? [
-        { to: `/w/${id}`, end: true, icon: FileText, label: "Files" },
+        { to: `/w/${id}`, end: true, icon: LayoutDashboard, label: "Overview" },
+        { to: `/w/${id}/files`, icon: FileText, label: "Files" },
         { to: `/w/${id}/board`, icon: ListChecks, label: "Tasks" },
         { to: `/w/${id}/meeting`, icon: Video, label: "Meet" },
         ...(ws.myRole !== "Viewer" ? [{ to: `/w/${id}/ai`, icon: Sparkles, label: "AI" }] : []),

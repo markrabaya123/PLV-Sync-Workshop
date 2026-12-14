@@ -1,23 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useEditor, EditorContent, BubbleMenu } from "@tiptap/react";
-import { Extension } from "@tiptap/core";
-import StarterKit from "@tiptap/starter-kit";
-import Underline from "@tiptap/extension-underline";
-import LinkExt from "@tiptap/extension-link";
-import ImageExt from "@tiptap/extension-image";
-import Table from "@tiptap/extension-table";
-import TableRow from "@tiptap/extension-table-row";
-import TableHeader from "@tiptap/extension-table-header";
-import TableCell from "@tiptap/extension-table-cell";
-import TextAlign from "@tiptap/extension-text-align";
-import Placeholder from "@tiptap/extension-placeholder";
-import TextStyle from "@tiptap/extension-text-style";
-import FontFamily from "@tiptap/extension-font-family";
-import Color from "@tiptap/extension-color";
-import Highlight from "@tiptap/extension-highlight";
 import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Download, FileText, Highlighter, Image as ImageIcon,
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Download, FileText, Highlighter, History, Image as ImageIcon,
   Indent, Italic, Link2, List, ListOrdered, ListTodo, MessageSquare, Minus, Outdent, Plus, Redo2, RemoveFormatting, Smartphone, Sparkles,
   Strikethrough, Table2, Underline as UnderlineIcon, Undo2,
 } from "lucide-react";
@@ -25,18 +10,21 @@ import { useStore } from "../store";
 import useLinkedTask from "../tasks/useLinkedTask";
 import { cut } from "../cut";
 import ChangeCard from "../changes/ChangeCard";
-import { ChangeMarks } from "../changes/ChangeMarks";
 import ChangesBar from "../changes/ChangesBar";
 import useDocumentChanges from "../changes/useDocumentChanges";
 import { workspaceApi } from "../api";
 import { AIPanel } from "../components/AIChat";
+import { documentExtensions } from "../documents/extensions";
 import EditorFrame from "../editor/EditorFrame";
 import { ACCENTS, BigBtn, Check, ColorMenu, Group, RB, Ribbon, Row, StatusBar, TextBtn, selectCls } from "../editor/Ribbon";
 import TitleBar from "../editor/TitleBar";
 import ToolMenu from "../editor/ToolMenu";
 import { workRow } from "../editor/workArea";
+import ExportDialog from "../exports/ExportDialog";
+import { documentFormats } from "../exports/documentFormats";
+import VersionHistory from "../history/VersionHistory";
 import useIsMobile from "../hooks/useIsMobile";
-import CommentsPanel, { CommentMark, newAnchor, removeAnchor, anchorsIn } from "../components/DocComments";
+import CommentsPanel, { newAnchor, removeAnchor, anchorsIn } from "../components/DocComments";
 import { ResolveDialog, SelectionMenu, TaskPopover } from "../components/DocTasks";
 import TaskDialog from "../tasks/TaskDialog";
 
@@ -67,28 +55,6 @@ const STYLES = [
   { k: "3", label: "Heading 3", sample: { fontSize: 14, color: "#1f3763" } },
   { k: "quote", label: "Quote", sample: { fontSize: 13, fontStyle: "italic", color: "#404040" } },
 ];
-
-// font size is not built into TipTap, so this small extension adds it to the text style
-const FontSize = Extension.create({
-  name: "fontSize",
-  addGlobalAttributes() {
-    return [{
-      types: ["textStyle"],
-      attributes: {
-        fontSize: {
-          default: null,
-          parseHTML: (el) => el.style.fontSize || null,
-          renderHTML: (attrs) => (attrs.fontSize ? { style: `font-size: ${attrs.fontSize}` } : {}),
-        },
-      },
-    }];
-  },
-  addCommands() {
-    return {
-      setFontSize: (size) => ({ chain }) => chain().setMark("textStyle", { fontSize: size }).run(),
-    };
-  },
-});
 
 // shrink a picture before putting it in the document so the file stays small
 const fileToDataUrl = (file) =>
@@ -165,6 +131,8 @@ function Inner({ ws, file, canEdit }) {
   const [focusedBlock, setFocusedBlock] = useState(part);
   const [tab, setTab] = useState("home");
   const [zoom, setZoom] = useState(null); // null = fit to width
+  const [exporting, setExporting] = useState(false);
+  const [history, setHistory] = useState(false);
   const [pageView, setPageView] = useState(false); // phones only: the printed page instead of the easy reading view
   const [guides, setGuides] = useState(true);
   const [canvasW, setCanvasW] = useState(900);
@@ -190,25 +158,7 @@ function Inner({ ws, file, canEdit }) {
   };
 
   const editor = useEditor({
-    extensions: [
-      StarterKit,
-      Underline,
-      TextStyle,
-      FontFamily,
-      FontSize,
-      Color,
-      Highlight.configure({ multicolor: true }),
-      CommentMark,
-      ChangeMarks,
-      LinkExt.configure({ openOnClick: false, autolink: true }),
-      ImageExt.configure({ allowBase64: true }),
-      Table.configure({ resizable: true }),
-      TableRow,
-      TableHeader,
-      TableCell,
-      TextAlign.configure({ types: ["heading", "paragraph"] }),
-      Placeholder.configure({ placeholder: "Start writing…" }),
-    ],
+    extensions: documentExtensions(),
     content: file.content || "",
     editable: canEdit,
     editorProps: { attributes: { class: "editor" } },
@@ -451,14 +401,6 @@ function Inner({ ws, file, canEdit }) {
     }
   };
 
-  const exportDoc = () => {
-    const html = `<html><body>${editor.getHTML()}</body></html>`;
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([html], { type: "application/msword" }));
-    a.download = `${file.name}.doc`;
-    a.click();
-  };
-
   const insertAi = (text) => {
     const html = text.split("\n").filter((l) => l.trim()).map((l) => `<p>${esc(l)}</p>`).join("");
     editor.chain().focus("end").insertContent(html).run();
@@ -466,7 +408,9 @@ function Inner({ ws, file, canEdit }) {
 
   const tabs = [["home", "Home"], ["insert", "Insert"], ["view", "View"], ...(inTable ? [["table", "Table layout"]] : [])];
   const actions = [
-    { label: "Export", icon: Download, onClick: exportDoc },
+    { label: "Export", icon: Download, onClick: () => setExporting(true) },
+    // what was just typed has to be saved first, so it is in the list
+    { label: "History", icon: History, title: "Version history", onClick: () => { flush(); setHistory(true); } },
     { label: `Comments${openComments.length > 0 ? ` (${openComments.length})` : ""}`, icon: MessageSquare, onBar: true,
       badge: file.new_comments > 0 && `${file.new_comments} new`,
       onClick: () => { cancelDraft(); setPanel(panel === "comments" ? null : "comments"); } },
@@ -621,7 +565,11 @@ function Inner({ ws, file, canEdit }) {
                 <style>{highlightCss}</style>
                 <div onClick={clickPage} onContextMenu={openMenu}><EditorContent editor={editor} /></div>
                 {canEdit && (
-                  <BubbleMenu editor={editor} tippyOptions={{ placement: window.innerWidth < 768 ? "bottom" : "top", appendTo: () => document.getElementById("root") }}
+                  <BubbleMenu editor={editor} tippyOptions={{
+                    placement: window.innerWidth < 768 ? "bottom" : "top",
+                    zIndex: 15, // above the page, below menus and windows
+                    appendTo: () => document.querySelector("[data-editor]") ?? document.getElementById("root"),
+                  }}
                     shouldShow={({ editor, from, to }) => editor.isEditable && !!editor.state.doc.textBetween(from, to, " ").trim()}>
                     {/* hidden, not removed: the menu library moves this element, so React can't take it out */}
                     <div className={`gap-1 rounded-xl bg-white p-1 shadow-lg ${mobile && panel ? "hidden" : "flex"}`}>
@@ -668,6 +616,8 @@ function Inner({ ws, file, canEdit }) {
       {news.open && (
         <ChangeCard change={news.open} number={news.changes.indexOf(news.open) + 1} total={news.changes.length} onStep={news.step} onClose={news.close} onDone={news.done} />
       )}
+      {exporting && <ExportDialog name={file.name} formats={documentFormats(() => editor.getHTML())} onClose={() => setExporting(false)} />}
+      {history && <VersionHistory ws={ws} file={file} canEdit={canEdit} onClose={() => setHistory(false)} />}
       {menu && <SelectionMenu {...menu} onComment={startComment} onTask={startTask} onClose={closeMenu} />}
       {popover && (
         <TaskPopover x={popover.x} y={popover.y} boardLink={`/w/${ws.id}/board`} onClose={closePopover}

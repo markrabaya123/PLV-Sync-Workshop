@@ -72,6 +72,11 @@ export default class FileSaver {
     await this.#file(fid).job?.catch(() => {});
   }
 
+  // the version this browser has
+  versionOf(fid) {
+    return this.#file(fid).version;
+  }
+
   // true while the student still has to decide
   isHeld(fid) {
     const { held, discarded } = this.#file(fid);
