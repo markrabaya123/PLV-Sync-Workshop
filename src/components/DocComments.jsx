@@ -104,16 +104,16 @@ export default function CommentsPanel({ comments, draft, activeAnchor, present, 
     </button>
   );
   const icon = (label, Icon, onClick, color = "text-slate-500") => (
-    <button type="button" title={label} aria-label={label} onClick={(e) => { e.stopPropagation(); onClick(); }} className={`rounded p-1 hover:bg-slate-100 ${color}`}>
+    <button type="button" title={label} aria-label={label} onClick={(e) => { e.stopPropagation(); onClick(); }} className={`rounded p-1 hover:bg-slate-100 phone:p-3 ${color}`}>
       <Icon className="h-4 w-4" />
     </button>
   );
 
   return (
-    <aside className="fixed inset-x-0 bottom-0 z-40 flex h-[55vh] flex-col border-t bg-slate-50 shadow-2xl lg:static lg:z-auto lg:h-[68vh] lg:w-80 lg:shrink-0 lg:border-l lg:border-t-0 lg:shadow-none">
+    <aside className="fixed inset-x-0 bottom-0 z-40 flex h-[55vh] flex-col border-t bg-slate-50 shadow-2xl phone:absolute phone:h-3/5 phone:rounded-t-2xl lg:static lg:z-auto lg:h-[68vh] lg:w-80 lg:shrink-0 lg:border-l lg:border-t-0 lg:shadow-none">
       <div className="flex items-center justify-between border-b px-3 py-2">
         <h3 className="font-semibold">Comments</h3>
-        <button type="button" aria-label="Close comments" onClick={onClose} className="rounded p-1 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
+        <button type="button" aria-label="Close comments" onClick={onClose} className="rounded p-1 text-slate-500 hover:bg-slate-100 phone:p-3.5"><X className="h-4 w-4" /></button>
       </div>
       <div className="flex gap-1 px-3 py-2">
         {tab(false, `Open (${open.length})`)}

@@ -12,9 +12,10 @@ import { useStore } from "../store";
 import useLinkedTask from "../tasks/useLinkedTask";
 import useIsMobile from "../hooks/useIsMobile";
 import { AIPanel } from "../components/AIChat";
-import {
-  ACCENTS, BigBtn, ColorMenu, Group, RB, RibbonBar, RibbonTabs, Row, StatusBar, TextBtn, TitleBar, selectCls, titleBtn,
-} from "../components/Ribbon";
+import EditorFrame from "../editor/EditorFrame";
+import { ACCENTS, BigBtn, Check, ColorMenu, Group, RB, Ribbon, Row, StatusBar, TextBtn, selectCls } from "../editor/Ribbon";
+import TitleBar from "../editor/TitleBar";
+import { workArea, workMain, workRow } from "../editor/workArea";
 
 const GREEN = ACCENTS.spreadsheet; // spreadsheet accent (Word uses blue)
 
@@ -311,145 +312,131 @@ function Editor({ ws, file, canEdit }) {
   const size = fmt.fs ?? 10;
   const tabs = [["home", "Home"], ["insert", "Insert"], ["view", "View"]];
 
-  // the grid fills the screen under the title bar (page header and padding differ on phones)
-  const ribbonH = canEdit && !mobile ? 8.25 : 0;
-  const gridHeight = `calc(100vh - ${(mobile ? 10.25 : 12.25) + ribbonH}rem)`;
+  const area = workArea(mobile, canEdit);
+  const actions = [
+    canEdit && { label: "Import", icon: Upload, accept: ".xlsx,.xls,.csv", onFile: onImport },
+    { label: "Export", icon: Download, onClick: onExport },
+    canEdit && { label: "AI Assistant", icon: Sparkles, onClick: () => setAiOpen(!aiOpen), pressed: aiOpen },
+  ];
 
   return (
-    <div className="overflow-hidden rounded-lg border shadow-sm">
-      <TitleBar color={GREEN} backTo={`/w/${ws.id}`} backLabel={ws.name} icon={FileSpreadsheet} name={file.name} status={canEdit ? saved : "View only"}>
-        {canEdit && (
-          <label className={`${titleBtn} cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-white`}>
-            <Upload className="mr-1 h-4 w-4" />Import
-            <input type="file" accept=".xlsx,.xls,.csv" className="sr-only" onChange={onImport} />
-          </label>
-        )}
-        <button className={titleBtn} onClick={onExport}><Download className="mr-1 h-4 w-4" />Export</button>
-        {canEdit && <button className={titleBtn} onClick={() => setAiOpen(!aiOpen)} aria-pressed={aiOpen}><Sparkles className="mr-1 h-4 w-4" />AI Assistant</button>}
-      </TitleBar>
-
+    <EditorFrame title={<TitleBar color={GREEN} backTo={`/w/${ws.id}`} backLabel={ws.name} icon={FileSpreadsheet} name={file.name} status={canEdit ? saved : "View only"} actions={actions} />}>
       {/* tabs + ribbon */}
       {canEdit && (
-        <>
-          <RibbonTabs tabs={tabs} active={tab} onChange={setTab} color={GREEN} />
-          <RibbonBar>
-            {tab === "home" && (
-              <>
-                <Group label="Undo">
-                  <Row>
-                    <RB title="Undo (Ctrl+Z)" onClick={() => wb.current?.handleUndo()}><Undo2 className="h-4 w-4" /></RB>
-                    <RB title="Redo (Ctrl+Y)" onClick={() => wb.current?.handleRedo()}><Redo2 className="h-4 w-4" /></RB>
-                  </Row>
-                </Group>
-                <Group label="Font">
-                  <Row>
-                    <select className={`${selectCls} w-16`} value={SIZES.includes(size) ? size : ""} aria-label="Font size" onChange={(e) => setSize(Number(e.target.value))}>
-                      {!SIZES.includes(size) && <option value="">{size}</option>}
-                      {SIZES.map((s) => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                    <RB title="Increase font size" onClick={() => stepSize(1)}><span className="text-sm font-semibold">A<sup>+</sup></span></RB>
-                    <RB title="Decrease font size" onClick={() => stepSize(-1)}><span className="text-xs font-semibold">A<sup>−</sup></span></RB>
-                  </Row>
-                  <Row>
-                    <RB title="Bold (Ctrl+B)" accent={GREEN} active={fmt.bl} onClick={() => toggle("bl", "bl")}><Bold className="h-4 w-4" /></RB>
-                    <RB title="Italic (Ctrl+I)" accent={GREEN} active={fmt.it} onClick={() => toggle("it", "it")}><Italic className="h-4 w-4" /></RB>
-                    <RB title="Underline (Ctrl+U)" accent={GREEN} active={fmt.un} onClick={() => toggle("un", "un")}><UnderlineIcon className="h-4 w-4" /></RB>
-                    <RB title="Strikethrough" accent={GREEN} active={fmt.cl} onClick={() => toggle("cl", "cl")}><Strikethrough className="h-4 w-4" /></RB>
-                    <ColorMenu title="Fill color" colors={FILL_COLORS} noneLabel="No fill" onPick={(c) => setAttr("bg", "bg", c)}>
-                      <span className="flex flex-col items-center leading-none"><PaintBucket className="h-4 w-4" /><span className="mt-0.5 h-[3px] w-4" style={{ background: fmt.bg || "#facc15" }} /></span>
-                    </ColorMenu>
-                    <ColorMenu title="Font color" colors={TEXT_COLORS} noneLabel="Automatic" onPick={(c) => setAttr("fc", "fc", c || "#000000")}>
-                      <span className="flex flex-col items-center text-sm font-bold leading-none">A<span className="mt-0.5 h-[3px] w-4" style={{ background: fmt.fc || "#ef4444" }} /></span>
-                    </ColorMenu>
-                    <RB title="Clear formatting" onClick={clearFormatting}><RemoveFormatting className="h-4 w-4" /></RB>
-                  </Row>
-                </Group>
-                <Group label="Alignment">
-                  <Row>
-                    <RB title="Align left" accent={GREEN} active={fmt.ht === 1} onClick={() => setAttr("ht", "ht", 1)}><AlignLeft className="h-4 w-4" /></RB>
-                    <RB title="Center" accent={GREEN} active={fmt.ht === 0} onClick={() => setAttr("ht", "ht", 0)}><AlignCenter className="h-4 w-4" /></RB>
-                    <RB title="Align right" accent={GREEN} active={fmt.ht === 2} onClick={() => setAttr("ht", "ht", 2)}><AlignRight className="h-4 w-4" /></RB>
-                    <RB title="Wrap text" accent={GREEN} active={fmt.wrap} onClick={() => { const on = !fmt.wrap; apply("tb", on ? 2 : 1); setFmt((f) => ({ ...f, wrap: on })); }}><WrapText className="h-4 w-4" /></RB>
-                  </Row>
-                  <Row>
-                    <RB title="Align top" accent={GREEN} active={fmt.vt === 1} onClick={() => setAttr("vt", "vt", 1)}><AlignVerticalJustifyStart className="h-4 w-4" /></RB>
-                    <RB title="Align middle" accent={GREEN} active={fmt.vt === 0} onClick={() => setAttr("vt", "vt", 0)}><AlignVerticalJustifyCenter className="h-4 w-4" /></RB>
-                    <RB title="Align bottom" accent={GREEN} active={fmt.vt === 2} onClick={() => setAttr("vt", "vt", 2)}><AlignVerticalJustifyEnd className="h-4 w-4" /></RB>
-                    <RB title="Merge cells" onClick={() => merge("merge-all")}><TableCellsMerge className="h-4 w-4" /></RB>
-                    <RB title="Unmerge cells" onClick={() => merge("merge-cancel")}><TableCellsSplit className="h-4 w-4" /></RB>
-                  </Row>
-                </Group>
-                <Group label="Number">
-                  <Row>
-                    <select className={`${selectCls} w-36`} value={nf} aria-label="Number format"
-                      onChange={(e) => { const f = NUMBER_FORMATS.find((x) => x.k === e.target.value); if (f) setNumberFormat(f.fa, f.t); }}>
-                      {nf === "custom" && <option value="custom" disabled>Custom</option>}
-                      {NUMBER_FORMATS.map((f) => <option key={f.k} value={f.k}>{f.label}</option>)}
-                    </select>
-                  </Row>
-                  <Row>
-                    <RB title="Increase decimal places" onClick={() => changeDecimals(1)}><span className="text-xs font-semibold">.0→.00</span></RB>
-                    <RB title="Decrease decimal places" onClick={() => changeDecimals(-1)}><span className="text-xs font-semibold">.00→.0</span></RB>
-                  </Row>
-                </Group>
-                <Group label="Cells">
-                  <Row>
-                    <TextBtn onClick={() => addRowCol("row", true)}>Insert row</TextBtn>
-                    <TextBtn onClick={() => addRowCol("column", true)}>Insert column</TextBtn>
-                  </Row>
-                  <Row>
-                    <TextBtn onClick={() => removeRowCol("row")}>Delete row</TextBtn>
-                    <TextBtn onClick={() => removeRowCol("column")}>Delete column</TextBtn>
-                  </Row>
-                </Group>
-              </>
-            )}
+        <Ribbon tabs={tabs} active={tab} onChange={setTab} color={GREEN}>
+          {tab === "home" && (
+            <>
+              <Group label="Undo">
+                <Row>
+                  <RB title="Undo (Ctrl+Z)" onClick={() => wb.current?.handleUndo()}><Undo2 className="h-4 w-4" /></RB>
+                  <RB title="Redo (Ctrl+Y)" onClick={() => wb.current?.handleRedo()}><Redo2 className="h-4 w-4" /></RB>
+                </Row>
+              </Group>
+              <Group label="Font">
+                <Row>
+                  <select className={`${selectCls} w-16`} value={SIZES.includes(size) ? size : ""} aria-label="Font size" onChange={(e) => setSize(Number(e.target.value))}>
+                    {!SIZES.includes(size) && <option value="">{size}</option>}
+                    {SIZES.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                  <RB title="Increase font size" onClick={() => stepSize(1)}><span className="text-sm font-semibold">A<sup>+</sup></span></RB>
+                  <RB title="Decrease font size" onClick={() => stepSize(-1)}><span className="text-xs font-semibold">A<sup>−</sup></span></RB>
+                </Row>
+                <Row className="phone:order-first">
+                  <RB title="Bold (Ctrl+B)" accent={GREEN} active={fmt.bl} onClick={() => toggle("bl", "bl")}><Bold className="h-4 w-4" /></RB>
+                  <RB title="Italic (Ctrl+I)" accent={GREEN} active={fmt.it} onClick={() => toggle("it", "it")}><Italic className="h-4 w-4" /></RB>
+                  <RB title="Underline (Ctrl+U)" accent={GREEN} active={fmt.un} onClick={() => toggle("un", "un")}><UnderlineIcon className="h-4 w-4" /></RB>
+                  <RB title="Strikethrough" accent={GREEN} active={fmt.cl} onClick={() => toggle("cl", "cl")}><Strikethrough className="h-4 w-4" /></RB>
+                  <ColorMenu title="Fill color" colors={FILL_COLORS} noneLabel="No fill" onPick={(c) => setAttr("bg", "bg", c)}>
+                    <span className="flex flex-col items-center leading-none"><PaintBucket className="h-4 w-4" /><span className="mt-0.5 h-[3px] w-4" style={{ background: fmt.bg || "#facc15" }} /></span>
+                  </ColorMenu>
+                  <ColorMenu title="Font color" colors={TEXT_COLORS} noneLabel="Automatic" onPick={(c) => setAttr("fc", "fc", c || "#000000")}>
+                    <span className="flex flex-col items-center text-sm font-bold leading-none">A<span className="mt-0.5 h-[3px] w-4" style={{ background: fmt.fc || "#ef4444" }} /></span>
+                  </ColorMenu>
+                  <RB title="Clear formatting" onClick={clearFormatting}><RemoveFormatting className="h-4 w-4" /></RB>
+                </Row>
+              </Group>
+              <Group label="Alignment">
+                <Row>
+                  <RB title="Align left" accent={GREEN} active={fmt.ht === 1} onClick={() => setAttr("ht", "ht", 1)}><AlignLeft className="h-4 w-4" /></RB>
+                  <RB title="Center" accent={GREEN} active={fmt.ht === 0} onClick={() => setAttr("ht", "ht", 0)}><AlignCenter className="h-4 w-4" /></RB>
+                  <RB title="Align right" accent={GREEN} active={fmt.ht === 2} onClick={() => setAttr("ht", "ht", 2)}><AlignRight className="h-4 w-4" /></RB>
+                  <RB title="Wrap text" accent={GREEN} active={fmt.wrap} onClick={() => { const on = !fmt.wrap; apply("tb", on ? 2 : 1); setFmt((f) => ({ ...f, wrap: on })); }}><WrapText className="h-4 w-4" /></RB>
+                </Row>
+                <Row>
+                  <RB title="Align top" accent={GREEN} active={fmt.vt === 1} onClick={() => setAttr("vt", "vt", 1)}><AlignVerticalJustifyStart className="h-4 w-4" /></RB>
+                  <RB title="Align middle" accent={GREEN} active={fmt.vt === 0} onClick={() => setAttr("vt", "vt", 0)}><AlignVerticalJustifyCenter className="h-4 w-4" /></RB>
+                  <RB title="Align bottom" accent={GREEN} active={fmt.vt === 2} onClick={() => setAttr("vt", "vt", 2)}><AlignVerticalJustifyEnd className="h-4 w-4" /></RB>
+                  <RB title="Merge cells" onClick={() => merge("merge-all")}><TableCellsMerge className="h-4 w-4" /></RB>
+                  <RB title="Unmerge cells" onClick={() => merge("merge-cancel")}><TableCellsSplit className="h-4 w-4" /></RB>
+                </Row>
+              </Group>
+              <Group label="Number">
+                <Row>
+                  <select className={`${selectCls} w-36`} value={nf} aria-label="Number format"
+                    onChange={(e) => { const f = NUMBER_FORMATS.find((x) => x.k === e.target.value); if (f) setNumberFormat(f.fa, f.t); }}>
+                    {nf === "custom" && <option value="custom" disabled>Custom</option>}
+                    {NUMBER_FORMATS.map((f) => <option key={f.k} value={f.k}>{f.label}</option>)}
+                  </select>
+                </Row>
+                <Row>
+                  <RB title="Increase decimal places" onClick={() => changeDecimals(1)}><span className="text-xs font-semibold">.0→.00</span></RB>
+                  <RB title="Decrease decimal places" onClick={() => changeDecimals(-1)}><span className="text-xs font-semibold">.00→.0</span></RB>
+                </Row>
+              </Group>
+              <Group label="Cells">
+                <Row>
+                  <TextBtn onClick={() => addRowCol("row", true)}>Insert row</TextBtn>
+                  <TextBtn onClick={() => addRowCol("column", true)}>Insert column</TextBtn>
+                </Row>
+                <Row>
+                  <TextBtn onClick={() => removeRowCol("row")}>Delete row</TextBtn>
+                  <TextBtn onClick={() => removeRowCol("column")}>Delete column</TextBtn>
+                </Row>
+              </Group>
+            </>
+          )}
 
-            {tab === "insert" && (
-              <>
-                <Group label="Sheets"><BigBtn icon={Plus} label="New sheet" onClick={addSheet} /></Group>
-                <Group label="Rows">
-                  <BigBtn icon={Rows3} label="Row above" onClick={() => addRowCol("row", false)} />
-                </Group>
-                <Group label="Columns">
-                  <BigBtn icon={Columns3} label="Column left" onClick={() => addRowCol("column", false)} />
-                </Group>
-                <Group label="Borders"><BigBtn icon={Grid3x3} label="All borders" onClick={borders} /></Group>
-              </>
-            )}
+          {tab === "insert" && (
+            <>
+              <Group label="Sheets"><BigBtn icon={Plus} label="New sheet" onClick={addSheet} /></Group>
+              <Group label="Rows">
+                <BigBtn icon={Rows3} label="Row above" onClick={() => addRowCol("row", false)} />
+              </Group>
+              <Group label="Columns">
+                <BigBtn icon={Columns3} label="Column left" onClick={() => addRowCol("column", false)} />
+              </Group>
+              <Group label="Borders"><BigBtn icon={Grid3x3} label="All borders" onClick={borders} /></Group>
+            </>
+          )}
 
-            {tab === "view" && (
-              <>
-                <Group label="Freeze">
-                  <Row>
-                    <TextBtn onClick={() => freeze("row")}>Freeze top row</TextBtn>
-                    <TextBtn onClick={() => freeze("column")}>Freeze first column</TextBtn>
-                  </Row>
-                  <Row><TextBtn onClick={reload}>Unfreeze</TextBtn></Row>
-                </Group>
-                <Group label="Show">
-                  <label className="flex items-center gap-2 px-1 text-sm">
-                    <input type="checkbox" checked={showFx} onChange={(e) => { setShowFx(e.target.checked); reload(); }} />Formula bar
-                  </label>
-                  <label className="flex items-center gap-2 px-1 text-sm">
-                    <input type="checkbox" checked={showTabs} onChange={(e) => { setShowTabs(e.target.checked); reload(); }} />Sheet tabs
-                  </label>
-                </Group>
-              </>
-            )}
-          </RibbonBar>
-        </>
+          {tab === "view" && (
+            <>
+              <Group label="Freeze">
+                <Row>
+                  <TextBtn onClick={() => freeze("row")}>Freeze top row</TextBtn>
+                  <TextBtn onClick={() => freeze("column")}>Freeze first column</TextBtn>
+                </Row>
+                <Row><TextBtn onClick={reload}>Unfreeze</TextBtn></Row>
+              </Group>
+              <Group label="Show">
+                <Check checked={showFx} onChange={(on) => { setShowFx(on); reload(); }}>Formula bar</Check>
+                <Check checked={showTabs} onChange={(on) => { setShowTabs(on); reload(); }}>Sheet tabs</Check>
+              </Group>
+            </>
+          )}
+        </Ribbon>
       )}
 
       {/* grid */}
-      <div className="flex flex-col lg:flex-row">
-        <div className="min-w-0 w-full bg-white lg:flex-1" style={{ height: gridHeight, minHeight: 420 }}>
+      <div className={workRow}>
+        <div className={workMain} style={area}>
           <Workbook ref={wb} key={version} data={initial} onChange={onChange} allowEdit={canEdit} showToolbar={false} showFormulaBar={showFx} showSheetTabs={showTabs} hooks={hooks} />
         </div>
-        {canEdit && aiOpen && <AIPanel ws={ws} file={file} height={gridHeight} onClose={() => setAiOpen(false)} />}
+        {canEdit && aiOpen && <AIPanel ws={ws} file={file} height={area?.height} onClose={() => setAiOpen(false)} />}
       </div>
 
       <StatusBar
+        onPhones={stats?.nums > 1}
         left={canEdit ? "Ready" : "View only"}
         right={(
           <>
@@ -460,7 +447,7 @@ function Editor({ ws, file, canEdit }) {
           </>
         )}
       />
-    </div>
+    </EditorFrame>
   );
 }
 export default function SpreadsheetEditor() {

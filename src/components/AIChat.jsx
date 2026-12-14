@@ -102,7 +102,7 @@ export function AIChat({ ws, fileId, quick = [], intro, insert, placeholder = "A
             <div className="flex flex-col gap-1.5">
               {quick.map((q) => (
                 <button key={q.label} type="button" disabled={busy} onClick={() => send(q.prompt)}
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-left hover:bg-slate-100 disabled:opacity-50">{q.label}</button>
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-left phone:min-h-11 hover:bg-slate-100 disabled:opacity-50">{q.label}</button>
               ))}
             </div>
           </div>
@@ -165,7 +165,7 @@ export function AIChat({ ws, fileId, quick = [], intro, insert, placeholder = "A
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
           />
-          <button type="button" className="btn-primary h-[38px] shrink-0" onClick={() => send()} disabled={busy || !text.trim()} aria-label="Send"><Send className="h-4 w-4" /></button>
+          <button type="button" className="btn-primary h-[38px] shrink-0 phone:h-11" onClick={() => send()} disabled={busy || !text.trim()} aria-label="Send"><Send className="h-4 w-4" /></button>
         </div>
         <p className="mt-1.5 text-[11px] leading-snug text-slate-400">For school use only. Enter to send, Shift+Enter for a new line. The AI can make mistakes, so double-check important answers.</p>
       </div>
@@ -192,12 +192,12 @@ export function AIPanel({ ws, file, onClose, height, insert }) {
   const preset = AI_PRESETS[file.type] || AI_PRESETS.Document;
 
   return (
-    <aside className="flex w-full shrink-0 flex-col border-t bg-white lg:w-80 lg:border-l lg:border-t-0" style={{ height: wide ? height : "28rem", minHeight: wide ? 420 : undefined }} aria-label="AI Assistant">
+    <aside className="flex h-[28rem] w-full shrink-0 flex-col border-t bg-white phone:absolute phone:inset-x-0 phone:bottom-0 phone:z-40 phone:h-4/5 phone:rounded-t-2xl phone:shadow-2xl lg:w-80 lg:border-l lg:border-t-0" style={wide ? { height, minHeight: 420 } : undefined} aria-label="AI Assistant">
       <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
         <span className="flex items-center gap-1.5 text-sm font-semibold"><Sparkles className="h-4 w-4 text-brand-600" />AI Assistant</span>
         <span className="flex items-center gap-1">
-          <button type="button" className="rounded p-1 hover:bg-slate-100 disabled:opacity-40" onClick={() => clearChat(ws.id)} disabled={ws.thinking || ws.messages.length === 0} title="Start a new chat" aria-label="Start a new chat"><MessageSquarePlus className="h-4 w-4" /></button>
-          <button type="button" className="rounded p-1 hover:bg-slate-100" onClick={onClose} title="Close" aria-label="Close AI Assistant"><X className="h-4 w-4" /></button>
+          <button type="button" className="rounded p-1 hover:bg-slate-100 disabled:opacity-40 phone:p-3.5" onClick={() => clearChat(ws.id)} disabled={ws.thinking || ws.messages.length === 0} title="Start a new chat" aria-label="Start a new chat"><MessageSquarePlus className="h-4 w-4" /></button>
+          <button type="button" className="rounded p-1 hover:bg-slate-100 phone:p-3.5" onClick={onClose} title="Close" aria-label="Close AI Assistant"><X className="h-4 w-4" /></button>
         </span>
       </div>
       <div className="border-b px-3 py-1.5 text-xs text-slate-500" title={`The AI reads "${file.name}" and the rest of this workspace only`}>

@@ -56,12 +56,25 @@ body {
 .editor table.changed { overflow: visible; }
 .editor img.changed { border-left: 5px solid var(--who); }
 
+/* the easy reading view on phones */
+.doc-reading .editor { min-height: 60vh; }
+.doc-reading .editor blockquote { margin-left: 16px; margin-right: 16px; }
+.doc-reading .editor .changed::after { left: -16px; width: 16px; }
+.doc-reading .tableWrapper { overflow-x: auto; }
+
 /* keep the page white in dark mode so document text stays readable */
 .dark .doc-paper.bg-white { background-color: #ffffff; color: #0f172a; }
 .dark .hover\:bg-slate-200:hover { background-color: #475569; }
 
+/* diagram: easier to hit with a finger */
+.react-flow__controls-button { @apply phone:h-11 phone:w-11; }
+.react-flow__handle { @apply phone:h-3.5 phone:w-3.5; }
+.react-flow__handle::after { @apply phone:absolute phone:-inset-3 phone:content-['']; }
+
 /* the spreadsheet shows its own Average / Count / Sum in the status bar, so hide FortuneSheet's duplicate */
 .fortune-stat-area { display: none; }
+/* its cells and formula bar stay white in dark mode */
+.fortune-container { color: #0f172a; }
 
 /* ---------- Dark mode ---------- */
 html.dark {
@@ -161,17 +174,16 @@ html.dark {
   --tw-gradient-to: #1e293b;
 }
 
-@media (max-width: 767px) {
+/* on phones: 16px text stops iPhones from zooming in on focus, and buttons get a comfortable touch size */
+.input,
+select {
+  @apply phone:text-base;
+}
 
-  .input,
-  select {
-    font-size: 16px;
-  }
+.input {
+  @apply phone:min-h-[44px];
+}
 
-  /* stops iOS from zooming on focus */
-  .btn {
-    min-height: 44px;
-  }
-
-  /* comfortable touch size */
+.btn {
+  @apply phone:min-h-[44px];
 }

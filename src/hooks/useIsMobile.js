@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-
-const QUERY = "(max-width: 767px)";
+import { PHONE } from "../phone";
 
 // Switching between the desktop and phone layouts restarts the page inside it,
 // which would drop a video call. A call locks the layout until it ends.
@@ -13,10 +12,10 @@ export function lockLayout(value) {
 }
 
 export default function useIsMobile() {
-  const [mobile, setMobile] = useState(() => window.matchMedia(QUERY).matches);
+  const [mobile, setMobile] = useState(() => window.matchMedia(PHONE).matches);
 
   useEffect(() => {
-    const mq = window.matchMedia(QUERY);
+    const mq = window.matchMedia(PHONE);
     const sync = () => !locked && setMobile(mq.matches);
     listeners.add(sync);
     mq.addEventListener("change", sync);

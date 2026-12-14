@@ -191,9 +191,9 @@ export default function Auth({ mode }) {
 
         <p className="mt-6 text-sm text-slate-500">
           {isReg ? (
-            <>Already have an account? <Link className="font-medium text-brand-600" to="/login">Log in</Link></>
+            <>Already have an account? <Link className="font-medium text-brand-600 phone:inline-block phone:py-3" to="/login">Log in</Link></>
           ) : (
-            <>New to Sync-Workshop? <Link className="font-medium text-brand-600" to="/register">Create an account</Link></>
+            <>New to Sync-Workshop? <Link className="font-medium text-brand-600 phone:inline-block phone:py-3" to="/register">Create an account</Link></>
           )}
         </p>
       </div>

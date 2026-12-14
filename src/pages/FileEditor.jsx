@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useStore } from "../store";
 import useFilePresence, { FilePeople } from "../presence/useFilePresence";
+import { FileNotices } from "../editor/EditorFrame";
 import TaskBanner from "../tasks/TaskBanner";
 import DocumentEditor from "./DocumentEditor";
 import SpreadsheetEditor from "./SpreadsheetEditor";
@@ -52,8 +53,9 @@ function OpenFile({ ws, file }) {
     );
   }
   if (!ready) return <p className="text-sm text-slate-500">Opening {file.name}…</p>;
-  return (
-    <FilePeople.Provider value={people}>
+
+  const notices = (
+    <>
       {newerBy && (
         <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-brand-100 px-3 py-2 text-sm">
           <p>{newerBy} saved a newer version of this file.</p>
@@ -61,7 +63,13 @@ function OpenFile({ ws, file }) {
         </div>
       )}
       <TaskBanner ws={ws} file={file} />
-      <EditorFor file={file} />
+    </>
+  );
+  return (
+    <FilePeople.Provider value={people}>
+      <FileNotices.Provider value={notices}>
+        <EditorFor file={file} />
+      </FileNotices.Provider>
     </FilePeople.Provider>
   );
 }

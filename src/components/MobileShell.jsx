@@ -1,13 +1,14 @@
-import { Link, NavLink, Outlet, Navigate, useMatch, useNavigate } from "react-router-dom";
-import { LayoutDashboard, FolderOpen, FileText, ListChecks, Sparkles, Users, ChevronLeft, UserRound, Video } from "lucide-react";
+import { NavLink, Outlet, Navigate, useMatch, useNavigate } from "react-router-dom";
+import { LayoutDashboard, FolderOpen, FileText, ListChecks, Sparkles, Users, ChevronLeft, Moon, Sun, UserRound, Video } from "lucide-react";
 import { useStore } from "../store";
-import ThemeToggle from "./ThemeToggle";
-import QuickTools from "./QuickTools";
+import useTheme from "../hooks/useTheme";
 import Notifications from "./Notifications";
+import PhoneMenu from "./PhoneMenu";
 
 export default function MobileShell() {
   const { user, getWs } = useStore();
   const nav = useNavigate();
+  const { dark, toggle } = useTheme();
   const inWs = useMatch("/w/:id/*");
   const inDoc = useMatch("/w/:id/doc/:fid");
 
@@ -29,16 +30,22 @@ export default function MobileShell() {
         { to: "/workspaces", icon: FolderOpen, label: "Workspaces" },
       ];
 
+  const menu = [
+    { label: "Profile", icon: UserRound, onClick: () => nav("/profile") },
+    { label: dark ? "Light mode" : "Dark mode", icon: dark ? Sun : Moon, onClick: toggle },
+  ];
+
   return (
-    <div className="min-h-screen">
+    <div className="group min-h-screen">
+      {/* an open editor covers the whole screen; this also hides the bar behind it from screen readers */}
       <header
-        className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white px-3 pb-2"
+        className="group-has-[[data-editor]]:invisible sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white px-3 pb-2"
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.5rem)" }}
       >
         {ws ? (
-          <button onClick={() => nav("/workspaces")} className="flex items-center gap-1 text-sm font-semibold">
-            <ChevronLeft className="h-5 w-5" />
-            <span className="max-w-[11rem] truncate">{ws.name}</span>
+          <button onClick={() => nav("/workspaces")} aria-label={`Back to workspaces. You are in ${ws.name}`} className="flex min-h-11 min-w-0 items-center gap-1 pr-3 text-base font-semibold">
+            <ChevronLeft className="h-6 w-6 shrink-0" />
+            <span className="truncate">{ws.name}</span>
           </button>
         ) : (
           <div className="flex items-center gap-2">
@@ -47,10 +54,8 @@ export default function MobileShell() {
           </div>
         )}
         <div className="flex items-center gap-2">
-          <QuickTools />
-          <ThemeToggle />
           <Notifications />
-          <Link to="/profile" className="btn-ghost" aria-label="Your profile"><UserRound className="h-4 w-4" /></Link>
+          <PhoneMenu buttonClass="btn-ghost" actions={menu} />
         </div>
       </header>
 

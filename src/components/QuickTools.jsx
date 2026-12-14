@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BookOpen, Calculator as CalcIcon, Delete, GripHorizontal, Search, Volume2, X } from "lucide-react";
 import useIsMobile from "../hooks/useIsMobile";
@@ -61,7 +61,7 @@ function FloatPanel({ id, title, icon: Icon, width, slot, onClose, children }) {
         <span className="flex items-center gap-2 text-sm font-semibold"><Icon className="h-4 w-4 text-brand-600" />{title}</span>
         <span className="flex items-center gap-1">
           {!mobile && <GripHorizontal className="h-4 w-4 text-slate-400" aria-hidden="true" />}
-          <button type="button" className="rounded p-1 hover:bg-slate-200" onClick={onClose} aria-label={`Close ${title}`}><X className="h-4 w-4" /></button>
+          <button type="button" className="rounded p-1 hover:bg-slate-200 phone:p-3" onClick={onClose} aria-label={`Close ${title}`}><X className="h-4 w-4" /></button>
         </span>
       </div>
       {children}
@@ -318,18 +318,33 @@ function Dictionary() {
   );
 }
 
-// ---------- the two buttons for the top bar ----------
-export default function QuickTools() {
+// ---------- which tools are open ----------
+const QuickToolsState = createContext(null);
+export const useQuickTools = () => useContext(QuickToolsState);
+
+// Keeps which tools are open and shows them above every page.
+export function QuickToolsProvider({ children }) {
   const [open, setOpen] = useState({ calc: false, dict: false });
   const toggle = (k) => setOpen((o) => ({ ...o, [k]: !o[k] }));
+
+  return (
+    <QuickToolsState.Provider value={{ open, toggle }}>
+      {children}
+      {open.dict && <FloatPanel id="dict" title="Dictionary" icon={BookOpen} width={340} slot={1} onClose={() => toggle("dict")}><Dictionary /></FloatPanel>}
+      {open.calc && <FloatPanel id="calc" title="Calculator" icon={CalcIcon} width={320} slot={0} onClose={() => toggle("calc")}><Calculator /></FloatPanel>}
+    </QuickToolsState.Provider>
+  );
+}
+
+// the two buttons in the top bar
+export default function QuickTools() {
+  const { open, toggle } = useQuickTools();
   const btn = (on) => `btn-ghost ${on ? "!bg-brand-100 !text-brand-700" : ""}`;
 
   return (
     <>
       <button type="button" className={btn(open.dict)} onClick={() => toggle("dict")} aria-pressed={open.dict} title="Dictionary" aria-label="Dictionary"><BookOpen className="h-4 w-4" /></button>
       <button type="button" className={btn(open.calc)} onClick={() => toggle("calc")} aria-pressed={open.calc} title="Calculator" aria-label="Calculator"><CalcIcon className="h-4 w-4" /></button>
-      {open.dict && <FloatPanel id="dict" title="Dictionary" icon={BookOpen} width={340} slot={1} onClose={() => toggle("dict")}><Dictionary /></FloatPanel>}
-      {open.calc && <FloatPanel id="calc" title="Calculator" icon={CalcIcon} width={320} slot={0} onClose={() => toggle("calc")}><Calculator /></FloatPanel>}
     </>
   );
 }

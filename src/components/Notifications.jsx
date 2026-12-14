@@ -89,7 +89,7 @@ export default function Notifications() {
           <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2">
             <span className="text-sm font-semibold">Notifications</span>
             {data.unread > 0 && (
-              <button type="button" className="text-xs font-medium text-brand-600" onClick={readAll}>Mark all as read</button>
+              <button type="button" className="text-xs font-medium text-brand-600 phone:min-h-11 phone:px-2 phone:text-sm" onClick={readAll}>Mark all as read</button>
             )}
           </div>
           <div className="max-h-96 divide-y divide-slate-100 overflow-y-auto">

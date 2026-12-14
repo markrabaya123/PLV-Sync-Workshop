@@ -24,7 +24,7 @@ export default function AIAssistant() {
         <span className="inline-flex items-center gap-1 rounded-full bg-brand-100 px-3 py-1 text-brand-700"><Lock className="h-3 w-3" />Context: {ws.name} only</span>
         <button className="btn-ghost" onClick={() => clearChat(id)} disabled={ws.thinking || ws.messages.length === 0}><MessageSquarePlus className="mr-1 h-4 w-4" />New Chat</button>
       </div>
-      <div className="card flex flex-col !p-0" style={{ height: "68vh", minHeight: 420 }}>
+      <div className="card flex h-[68vh] min-h-[420px] flex-col !p-0 phone:h-[calc(100dvh-13.5rem)] phone:min-h-[20rem]">
         <AIChat
           ws={ws}
           quick={QUICK}

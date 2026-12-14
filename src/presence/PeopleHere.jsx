@@ -32,10 +32,10 @@ export default function PeopleHere() {
   const count = `${people.length} ${people.length === 1 ? "person" : "people"} here`;
 
   return (
-    <div ref={box} className="relative" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-      <button type="button" aria-expanded={open} aria-label={`${count}. Show names`} title={people.map((p) => p.name).join(", ")} onClick={() => setOpen(!open)} className="flex items-center gap-1.5 rounded-full py-0.5 pr-2 text-xs hover:bg-white/15">
+    <div ref={box} className={`relative ${people.length === 1 ? "phone:hidden" : ""}`} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+      <button type="button" aria-expanded={open} aria-label={`${count}. Show names`} title={people.map((p) => p.name).join(", ")} onClick={() => setOpen(!open)} className="flex items-center gap-1.5 rounded-full py-0.5 pr-2 text-xs hover:bg-white/15 phone:min-h-11 phone:px-1">
         <span className="flex -space-x-2">{people.slice(0, MAX_CIRCLES).map((p) => <Circle key={p.user_id} person={p} />)}</span>
-        {count}
+        <span className="phone:hidden">{count}</span>
       </button>
       {open && (
         // on phones it spans the screen, because the circles can be at either side

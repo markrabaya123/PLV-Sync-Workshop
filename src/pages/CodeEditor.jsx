@@ -12,7 +12,10 @@ import PythonOutput from "../components/PythonOutput";
 import WebOutput from "../components/WebOutput";
 import { dropPython } from "../runPython";
 import { buildPage } from "../runWeb";
-import { ACCENTS, BigBtn, Group, RB, RibbonBar, RibbonTabs, Row, StatusBar, TitleBar, selectCls, titleBtn } from "../components/Ribbon";
+import EditorFrame from "../editor/EditorFrame";
+import { ACCENTS, BigBtn, Check, Group, RB, Ribbon, Row, StatusBar, selectCls } from "../editor/Ribbon";
+import TitleBar from "../editor/TitleBar";
+import { workArea, workMain, workRow } from "../editor/workArea";
 
 const PURPLE = ACCENTS.code;
 const MAX_CHARS = 1900000; // the API rejects content over 2,000,000 characters
@@ -67,9 +70,8 @@ function useDark() {
 function LanguagePicker({ ws, file, canEdit }) {
   const { saveFile } = useStore();
   return (
-    <div className="overflow-hidden rounded-lg border shadow-sm">
-      <TitleBar color={PURPLE} backTo={`/w/${ws.id}`} backLabel={ws.name} icon={CodeXml} name={file.name} status={canEdit ? "New file" : "View only"} />
-      <div className="bg-white p-6">
+    <EditorFrame title={<TitleBar color={PURPLE} backTo={`/w/${ws.id}`} backLabel={ws.name} icon={CodeXml} name={file.name} status={canEdit ? "New file" : "View only"} />}>
+      <div className="bg-white p-6 phone:flex-1 phone:overflow-y-auto">
         {!canEdit ? (
           <p className="text-sm text-slate-500">This file is still empty. An owner or editor needs to choose its language first.</p>
         ) : (
@@ -88,7 +90,7 @@ function LanguagePicker({ ws, file, canEdit }) {
           </>
         )}
       </div>
-    </div>
+    </EditorFrame>
   );
 }
 
@@ -195,76 +197,71 @@ function Inner({ ws, file, init, canEdit }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  // the code fills the screen under the title bar (same sizes as the diagram canvas)
-  const areaH = `calc(100vh - ${(mobile ? 10.25 : 12.25) + (canEdit && !mobile ? 8.25 : 0)}rem)`;
+  const area = workArea(mobile, canEdit);
+  const actions = [
+    output?.running && { label: "Stop", icon: Square, onClick: stop, onBar: true },
+    canRun && { label: "Run", icon: Play, onClick: start, title: "Run (Ctrl+Enter)", onBar: true },
+    { label: "Download", icon: Download, onClick: download, title: `Download ${current}` },
+    canEdit && { label: "AI Assistant", icon: Sparkles, onClick: () => setAiOpen(!aiOpen), pressed: aiOpen },
+  ];
 
   return (
-    <div className="overflow-hidden rounded-lg border shadow-sm">
-      <TitleBar color={PURPLE} backTo={`/w/${ws.id}`} backLabel={ws.name} icon={CodeXml} name={file.name} status={canEdit ? saved : "View only"}>
-        {output?.running && <button type="button" className={titleBtn} onClick={stop}><Square className="mr-1 h-4 w-4" />Stop</button>}
-        {canRun && <button type="button" className={titleBtn} onClick={start} title="Run (Ctrl+Enter)"><Play className="mr-1 h-4 w-4" />Run</button>}
-        <button type="button" className={titleBtn} onClick={download} title={`Download ${current}`}><Download className="mr-1 h-4 w-4" />Download</button>
-        {canEdit && <button type="button" className={titleBtn} onClick={() => setAiOpen(!aiOpen)} aria-pressed={aiOpen}><Sparkles className="mr-1 h-4 w-4" />AI Assistant</button>}
-      </TitleBar>
-
+    <EditorFrame title={<TitleBar color={PURPLE} backTo={`/w/${ws.id}`} backLabel={ws.name} icon={CodeXml} name={file.name} status={canEdit ? saved : "View only"} actions={actions} />}>
       {canEdit && (
-        <>
-          <RibbonTabs tabs={[["home", "Home"], ["view", "View"]]} active={tab} onChange={setTab} color={PURPLE} />
-          <RibbonBar>
-            {tab === "home" && (
-              <>
-                <Group label="Undo">
-                  <Row>
-                    <RB title="Undo (Ctrl+Z)" onClick={() => run(undo)} disabled={!info.undo}><Undo2 className="h-4 w-4" /></RB>
-                    <RB title="Redo (Ctrl+Y)" onClick={() => run(redo)} disabled={!info.redo}><Redo2 className="h-4 w-4" /></RB>
-                  </Row>
-                </Group>
-                <Group label="Code">
-                  <Row>
-                    <BigBtn icon={MessageSquareCode} label="Comment" title="Turn lines into comments (Ctrl+/)" onClick={() => run(toggleComment)} />
-                    <BigBtn icon={IndentIncrease} label="Indent" title="Indent (Tab)" onClick={() => run(indentMore)} />
-                    <BigBtn icon={IndentDecrease} label="Outdent" title="Outdent (Shift+Tab)" onClick={() => run(indentLess)} />
-                  </Row>
-                </Group>
-                <Group label="Find">
-                  <BigBtn icon={Search} label="Find & Replace" title="Find and replace (Ctrl+F)" onClick={() => run(openSearchPanel)} />
-                </Group>
-              </>
-            )}
-            {tab === "view" && (
-              <>
-                <Group label="Text size">
-                  <select className={`${selectCls} w-24`} aria-label="Text size" value={fontSize} onChange={(e) => setFontSize(Number(e.target.value))}>
-                    {SIZES.map((s) => <option key={s} value={s}>{s} px</option>)}
-                  </select>
-                </Group>
-                <Group label="Show">
-                  <label className="flex items-center gap-2 px-1 text-sm"><input type="checkbox" checked={wrap} onChange={(e) => setWrap(e.target.checked)} />Wrap long lines</label>
-                </Group>
-              </>
-            )}
-          </RibbonBar>
-        </>
+        <Ribbon tabs={[["home", "Home"], ["view", "View"]]} active={tab} onChange={setTab} color={PURPLE}>
+          {tab === "home" && (
+            <>
+              <Group label="Undo">
+                <Row>
+                  <RB title="Undo (Ctrl+Z)" onClick={() => run(undo)} disabled={!info.undo}><Undo2 className="h-4 w-4" /></RB>
+                  <RB title="Redo (Ctrl+Y)" onClick={() => run(redo)} disabled={!info.redo}><Redo2 className="h-4 w-4" /></RB>
+                </Row>
+              </Group>
+              <Group label="Code">
+                <Row>
+                  <BigBtn icon={MessageSquareCode} label="Comment" title="Turn lines into comments (Ctrl+/)" onClick={() => run(toggleComment)} />
+                  <BigBtn icon={IndentIncrease} label="Indent" title="Indent (Tab)" onClick={() => run(indentMore)} />
+                  <BigBtn icon={IndentDecrease} label="Outdent" title="Outdent (Shift+Tab)" onClick={() => run(indentLess)} />
+                </Row>
+              </Group>
+              <Group label="Find">
+                <BigBtn icon={Search} label="Find & Replace" title="Find and replace (Ctrl+F)" onClick={() => run(openSearchPanel)} />
+              </Group>
+            </>
+          )}
+          {tab === "view" && (
+            <>
+              <Group label="Text size">
+                <select className={`${selectCls} w-24`} aria-label="Text size" value={fontSize} onChange={(e) => setFontSize(Number(e.target.value))}>
+                  {SIZES.map((s) => <option key={s} value={s}>{s} px</option>)}
+                </select>
+              </Group>
+              <Group label="Show">
+                <Check checked={wrap} onChange={setWrap}>Wrap long lines</Check>
+              </Group>
+            </>
+          )}
+        </Ribbon>
       )}
 
       {mobile && output && (
-        <div className="flex border-b bg-slate-50">
+        <div className="flex shrink-0 border-b bg-slate-50">
           {[[true, "Code"], [false, isPython ? "Console" : "Output"]].map(([code, label]) => (
             <button key={label} type="button" aria-pressed={showCode === code} onClick={() => setShowCode(code)}
-              className={`flex-1 border-b-2 py-2 text-sm ${showCode === code ? "font-medium" : "border-transparent text-slate-500"}`}
+              className={`flex-1 border-b-2 py-3 text-sm ${showCode === code ? "font-medium" : "border-transparent text-slate-500"}`}
               style={showCode === code ? { borderColor: PURPLE } : undefined}>{label}</button>
           ))}
         </div>
       )}
 
-      <div className="flex flex-col lg:flex-row">
-      <div className="flex min-w-0 w-full bg-white lg:flex-1" style={{ height: areaH, minHeight: 420 }}>
+      <div className={workRow}>
+      <div className={`flex ${workMain}`} style={area}>
       <div className={`min-w-0 flex-1 flex-col ${mobile && output && !showCode ? "hidden" : "flex"}`}>
         {files.length > 1 && (
           <div className="flex shrink-0 gap-1 overflow-x-auto border-b bg-slate-100 px-2 pt-1">
             {files.map((f) => (
               <button key={f.name} type="button" aria-pressed={current === f.name} onClick={() => setCurrent(f.name)}
-                className={`shrink-0 rounded-t px-3 py-1.5 text-sm ${current === f.name ? "bg-white font-medium" : "text-slate-600 hover:bg-slate-200"}`}>{f.name}</button>
+                className={`shrink-0 rounded-t px-3 py-1.5 text-sm phone:py-3 ${current === f.name ? "bg-white font-medium" : "text-slate-600 hover:bg-slate-200"}`}>{f.name}</button>
             ))}
           </div>
         )}
@@ -283,14 +280,14 @@ function Inner({ ws, file, init, canEdit }) {
         </div>
       )}
       </div>
-      {canEdit && aiOpen && <div ref={aiRef} className="shrink-0"><AIPanel ws={ws} file={file} height={areaH} onClose={() => setAiOpen(false)} /></div>}
+      {canEdit && aiOpen && <div ref={aiRef} className="shrink-0"><AIPanel ws={ws} file={file} height={area?.height} onClose={() => setAiOpen(false)} /></div>}
       </div>
 
       <StatusBar
         left={`Ln ${info.line}, Col ${info.col} · ${info.lines} ${info.lines === 1 ? "line" : "lines"}`}
         right={<span>{LANGS[lang].label}</span>}
       />
-    </div>
+    </EditorFrame>
   );
 }
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { cut } from "../cut";
+import useIsMobile from "../hooks/useIsMobile";
 import FilePartField from "./FilePartField";
 import { currentPart } from "./fileParts";
 import IconPicker from "./IconPicker";
@@ -37,6 +38,7 @@ export default function TaskDialog({ task, quote, defaultTitle = "", status = "T
       : { ...toForm(), title: cut(defaultTitle, 200) }
   ));
   const [busy, setBusy] = useState(false);
+  const mobile = useIsMobile(); // there, the keyboard would cover the task being edited
   const [error, setError] = useState("");
 
   const put = (key, value) => setForm((f) => ({ ...f, [key]: value }));
@@ -60,18 +62,18 @@ export default function TaskDialog({ task, quote, defaultTitle = "", status = "T
   };
 
   return (
-    <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-black/50 p-4"
+    <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-black/50 p-4 phone:p-0"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
       onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      <form onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="task-dialog-title" className="card max-h-full w-full max-w-lg space-y-4 overflow-y-auto p-5 shadow-xl">
-        <div className="flex items-center justify-between">
+      <form onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="task-dialog-title" className="card max-h-full w-full max-w-lg space-y-4 overflow-y-auto p-5 shadow-xl phone:h-full phone:max-w-none phone:rounded-none phone:border-0 phone:py-0">
+        <div className="flex items-center justify-between phone:sticky phone:top-0 phone:z-10 phone:-mx-4 phone:border-b phone:bg-white phone:px-4 phone:pb-2 phone:pt-[calc(env(safe-area-inset-top,0px)+0.5rem)]">
           <h2 id="task-dialog-title" className="text-lg font-semibold">{task ? "Edit task" : "New task"}</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+          <button type="button" aria-label="Close" onClick={onClose} className="rounded-lg p-1 text-slate-500 phone:-mr-2 phone:p-3 hover:bg-slate-100"><X className="h-5 w-5" /></button>
         </div>
         {quote && <p className="line-clamp-3 border-l-4 border-blue-400 pl-2 text-sm text-slate-500">{quote}</p>}
         <label className="block text-sm font-medium">
           Title
-          <input className="input mt-1" autoFocus maxLength={200} placeholder="e.g. Write the introduction" onFocus={(e) => !task && e.target.select()} {...bind("title")} />
+          <input className="input mt-1" autoFocus={!(mobile && task)} maxLength={200} placeholder="e.g. Write the introduction" onFocus={(e) => !task && e.target.select()} {...bind("title")} />
         </label>
         <label className="block text-sm font-medium">
           Description <span className="font-normal text-slate-500">(optional)</span>
@@ -111,7 +113,7 @@ export default function TaskDialog({ task, quote, defaultTitle = "", status = "T
           The system sets the priority from these answers.{!task && <> The task goes to <b>{status}</b> on the board.</>}
         </p>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2 phone:sticky phone:bottom-0 phone:-mx-4 phone:border-t phone:bg-white phone:px-4 phone:pt-3 phone:pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] phone:[&>*]:flex-1">
           <button type="button" className="btn-ghost" onClick={onClose}>Cancel</button>
           <button className="btn-primary disabled:opacity-50" disabled={!form.title.trim() || busy}>{task ? "Save" : "Add task"}</button>
         </div>

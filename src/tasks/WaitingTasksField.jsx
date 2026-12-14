@@ -6,9 +6,9 @@ export default function WaitingTasksField({ tasks, value, onChange }) {
   return (
     <fieldset>
       <legend className="text-sm font-medium">Which tasks are waiting for this one? <span className="font-normal text-slate-500">(optional)</span></legend>
-      <div className="mt-1 max-h-32 overflow-y-auto rounded-lg border border-slate-300 p-1">
+      <div className="mt-1 max-h-32 overflow-y-auto phone:max-h-56 rounded-lg border border-slate-300 p-1">
         {tasks.map((t) => (
-          <label key={t.id} className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-slate-100">
+          <label key={t.id} className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-slate-100 phone:min-h-11">
             <input type="checkbox" checked={value.includes(t.id)} onChange={() => toggle(t.id)} />
             <span className="min-w-0 truncate">{t.title}</span>
           </label>

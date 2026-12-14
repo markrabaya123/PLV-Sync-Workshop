@@ -5,7 +5,11 @@ import { useStore } from "../store";
 import useLinkedTask from "../tasks/useLinkedTask";
 import useIsMobile from "../hooks/useIsMobile";
 import { AIPanel } from "../components/AIChat";
-import { ACCENTS, BigBtn, Group, RibbonBar, RibbonTabs, Row, StatusBar, TextBtn, TitleBar, titleBtn } from "../components/Ribbon";
+import EditorFrame from "../editor/EditorFrame";
+import { ACCENTS, BigBtn, Group, Ribbon, Row, Stack, StatusBar, TextBtn } from "../editor/Ribbon";
+import TitleBar from "../editor/TitleBar";
+import ToolMenu from "../editor/ToolMenu";
+import { workArea, workRow } from "../editor/workArea";
 
 const ORANGE = ACCENTS.presentation; // presentation accent (Word blue, Spreadsheet green)
 
@@ -319,107 +323,97 @@ function Inner({ ws, file, canEdit }) {
   const tabs = [["home", "Home"], ["insert", "Insert"], ["design", "Design"], ["view", "View"]];
   const last = deck.slides.length - 1;
 
-  // the work area fills the screen under the title bar (page header and padding differ on phones)
-  const areaH = mobile ? undefined : `calc(100vh - ${12.25 + (canEdit ? 8.25 : 0)}rem)`;
+  const area = workArea(mobile, canEdit);
+  const actions = [
+    canEdit && { label: "AI Assistant", icon: Sparkles, onClick: () => setAiOpen(!aiOpen), pressed: aiOpen },
+    { label: "Present", icon: Play, onClick: () => present(0), onBar: true },
+    { label: busy ? "Exporting…" : "Export PPTX", icon: Download, onClick: onExport, disabled: busy },
+  ];
 
   const newSlideBtn = <BigBtn icon={Plus} label="New slide" onClick={addSlide} />;
 
   return (
-    <div className="overflow-hidden rounded-lg border shadow-sm">
+    <EditorFrame title={<TitleBar color={ORANGE} backTo={`/w/${ws.id}`} backLabel={ws.name} icon={Presentation} name={file.name} status={canEdit ? saved : "View only"} actions={actions} />}>
       {presenting && <Present slides={deck.slides} t={t} start={presentFrom} onExit={() => setPresenting(false)} />}
-
-      <TitleBar color={ORANGE} backTo={`/w/${ws.id}`} backLabel={ws.name} icon={Presentation} name={file.name} status={canEdit ? saved : "View only"}>
-        {canEdit && <button className={titleBtn} onClick={() => setAiOpen(!aiOpen)} aria-pressed={aiOpen}><Sparkles className="mr-1 h-4 w-4" />AI Assistant</button>}
-        <button className={titleBtn} onClick={() => present(0)}><Play className="mr-1 h-4 w-4" />Present</button>
-        <button className={`${titleBtn} disabled:opacity-40`} onClick={onExport} disabled={busy}><Download className="mr-1 h-4 w-4" />{busy ? "Exporting…" : "Export PPTX"}</button>
-      </TitleBar>
 
       {/* tabs + ribbon */}
       {canEdit && (
-        <>
-          <RibbonTabs tabs={tabs} active={tab} onChange={setTab} color={ORANGE} />
-          <RibbonBar>
-            {tab === "home" && (
-              <>
-                <Group label="Slides">
-                  <Row>
-                    {newSlideBtn}
-                    <div className="flex flex-col">
-                      <TextBtn onClick={duplicate}><Copy className="mr-1 inline h-3.5 w-3.5" />Duplicate</TextBtn>
-                      <TextBtn onClick={remove} disabled={deck.slides.length < 2} className="text-red-600"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete</TextBtn>
-                    </div>
-                  </Row>
-                </Group>
-                <Group label="Layout">
-                  <Row>
-                    {Object.keys(LAYOUTS).map((k) => (
-                      <BigBtn key={k} icon={LAYOUT_ICONS[k]} label={LAYOUT_SHORT[k]} title={LAYOUTS[k]} active={slide.layout === k} accent={ORANGE} onClick={() => patch({ layout: k })} />
-                    ))}
-                  </Row>
-                </Group>
-                <Group label="Order">
-                  <div className="flex flex-col">
-                    <TextBtn onClick={() => move(-1)} disabled={idx === 0}><ChevronUp className="mr-1 inline h-3.5 w-3.5" />Move up</TextBtn>
-                    <TextBtn onClick={() => move(1)} disabled={idx === last}><ChevronDown className="mr-1 inline h-3.5 w-3.5" />Move down</TextBtn>
-                  </div>
-                </Group>
-              </>
-            )}
-
-            {tab === "insert" && (
-              <>
-                <Group label="Slides">{newSlideBtn}</Group>
-                <Group label="From">
-                  <span className="relative">
-                    <BigBtn icon={FileText} label="From document" onClick={() => setDocMenu(!docMenu)} />
-                    {docMenu && (
-                      <>
-                        <div className="fixed inset-0 z-20" onMouseDown={() => setDocMenu(false)} />
-                        <div className="absolute left-0 top-full z-30 mt-1 w-56 rounded-lg border bg-white p-1 shadow-lg">
-                          {docs.length === 0 && <p className="px-3 py-2 text-sm text-slate-500">No documents in this workspace.</p>}
-                          {docs.map((d) => (
-                            <button key={d.id} className="block w-full truncate rounded px-3 py-2 text-left text-sm text-slate-900 hover:bg-slate-100" onClick={() => fromDoc(d)}>{d.name}</button>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                  </span>
-                </Group>
-              </>
-            )}
-
-            {tab === "design" && (
-              <Group label="Themes">
+        <Ribbon tabs={tabs} active={tab} onChange={setTab} color={ORANGE}>
+          {tab === "home" && (
+            <>
+              <Group label="Slides">
                 <Row>
-                  {Object.entries(THEMES).map(([k, v]) => (
-                    <button key={k} type="button" aria-label={`${v.name} theme`} title={`${v.name} theme`} aria-pressed={deck.theme === k}
-                      onMouseDown={(e) => { e.preventDefault(); setDeck((d) => ({ ...d, theme: k })); }}
-                      className="flex flex-col items-center rounded p-1 text-[11px] hover:bg-slate-200">
-                      <span className="flex h-10 w-[72px] flex-col items-center justify-center rounded border-2" style={{ background: v.bg, color: v.text, borderColor: deck.theme === k ? ORANGE : "#cbd5e1" }}>
-                        <span className="mb-0.5 h-[3px] w-6" style={{ background: v.accent }} />
-                        <span className="text-[11px] font-bold leading-none">Aa</span>
-                      </span>
-                      {v.name}
-                    </button>
+                  {newSlideBtn}
+                  <Stack>
+                    <TextBtn onClick={duplicate}><Copy className="mr-1 inline h-3.5 w-3.5" />Duplicate</TextBtn>
+                    <TextBtn onClick={remove} disabled={deck.slides.length < 2} className="text-red-600"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete</TextBtn>
+                  </Stack>
+                </Row>
+              </Group>
+              <Group label="Layout">
+                <Row>
+                  {Object.keys(LAYOUTS).map((k) => (
+                    <BigBtn key={k} icon={LAYOUT_ICONS[k]} label={LAYOUT_SHORT[k]} title={LAYOUTS[k]} active={slide.layout === k} accent={ORANGE} onClick={() => patch({ layout: k })} />
                   ))}
                 </Row>
               </Group>
-            )}
-
-            {tab === "view" && (
-              <Group label="Present">
-                <Row>
-                  <BigBtn icon={Play} label="From start" onClick={() => present(0)} />
-                  <BigBtn icon={LayoutTemplate} label="From this slide" onClick={() => present(idx)} />
-                </Row>
+              <Group label="Order">
+                <Stack>
+                  <TextBtn onClick={() => move(-1)} disabled={idx === 0}><ChevronUp className="mr-1 inline h-3.5 w-3.5" />Move up</TextBtn>
+                  <TextBtn onClick={() => move(1)} disabled={idx === last}><ChevronDown className="mr-1 inline h-3.5 w-3.5" />Move down</TextBtn>
+                </Stack>
               </Group>
-            )}
-          </RibbonBar>
-        </>
+            </>
+          )}
+
+          {tab === "insert" && (
+            <>
+              <Group label="Slides">{newSlideBtn}</Group>
+              <Group label="From">
+                <span className="relative">
+                  <BigBtn icon={FileText} label="From document" onClick={() => setDocMenu(!docMenu)} />
+                  <ToolMenu open={docMenu} onClose={() => setDocMenu(false)} className="w-56">
+                    {docs.length === 0 && <p className="px-3 py-2 text-sm text-slate-500">No documents in this workspace.</p>}
+                    {docs.map((d) => (
+                      <button key={d.id} className="block w-full truncate rounded px-3 py-2 text-left text-sm text-slate-900 hover:bg-slate-100 phone:min-h-11" onClick={() => fromDoc(d)}>{d.name}</button>
+                    ))}
+                  </ToolMenu>
+                </span>
+              </Group>
+            </>
+          )}
+
+          {tab === "design" && (
+            <Group label="Themes">
+              <Row>
+                {Object.entries(THEMES).map(([k, v]) => (
+                  <button key={k} type="button" aria-label={`${v.name} theme`} title={`${v.name} theme`} aria-pressed={deck.theme === k}
+                    onMouseDown={(e) => { e.preventDefault(); setDeck((d) => ({ ...d, theme: k })); }}
+                    className="flex flex-col items-center rounded p-1 text-[11px] hover:bg-slate-200">
+                    <span className="flex h-10 w-[72px] flex-col items-center justify-center rounded border-2" style={{ background: v.bg, color: v.text, borderColor: deck.theme === k ? ORANGE : "#cbd5e1" }}>
+                      <span className="mb-0.5 h-[3px] w-6" style={{ background: v.accent }} />
+                      <span className="text-[11px] font-bold leading-none">Aa</span>
+                    </span>
+                    {v.name}
+                  </button>
+                ))}
+              </Row>
+            </Group>
+          )}
+
+          {tab === "view" && (
+            <Group label="Present">
+              <Row>
+                <BigBtn icon={Play} label="From start" onClick={() => present(0)} />
+                <BigBtn icon={LayoutTemplate} label="From this slide" onClick={() => present(idx)} />
+              </Row>
+            </Group>
+          )}
+        </Ribbon>
       )}
 
       {/* work area */}
-      <div className="flex flex-col lg:flex-row" style={{ height: areaH, minHeight: mobile ? undefined : 420 }}>
+      <div className={`${workRow} phone:overflow-y-auto`} style={area}>
         {/* thumbnails */}
         <div className="flex shrink-0 gap-2 overflow-x-auto border-b bg-slate-100 p-2 lg:w-48 lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:border-b-0 lg:border-r">
           {deck.slides.map((s, i) => (
@@ -427,7 +421,7 @@ function Inner({ ws, file, canEdit }) {
               <div className="flex items-start gap-1">
                 <span className="w-4 pt-1 text-xs text-slate-500">{i + 1}</span>
                 <div className="overflow-hidden rounded border-2 border-slate-300 bg-white" style={i === idx ? { borderColor: ORANGE } : undefined}>
-                  <Scaled width={136}><SlideCanvas slide={s} t={t} /></Scaled>
+                  <Scaled width={mobile ? 96 : 136}><SlideCanvas slide={s} t={t} /></Scaled>
                 </div>
               </div>
             </button>
@@ -435,7 +429,7 @@ function Inner({ ws, file, canEdit }) {
         </div>
 
         {/* slide, sized to fit the space */}
-        <div ref={previewRef} className="flex min-w-0 flex-1 items-center justify-center overflow-auto bg-slate-200 p-4">
+        <div ref={previewRef} className="flex min-w-0 flex-1 items-center justify-center overflow-auto bg-slate-200 p-4 phone:flex-none">
           <div className="overflow-hidden shadow-lg">
             <Scaled width={Math.max(200, Math.min(900, box.w - 32, mobile ? 900 : ((box.h - 32) * 16) / 9))}><SlideCanvas slide={slide} t={t} /></Scaled>
           </div>
@@ -481,14 +475,14 @@ function Inner({ ws, file, canEdit }) {
           )
         )}
 
-        {canEdit && aiOpen && <AIPanel ws={ws} file={file} height={areaH} onClose={() => setAiOpen(false)} insert={{ label: "Add as slide", onInsert: addSlideFromText }} />}
+        {canEdit && aiOpen && <AIPanel ws={ws} file={file} height={area?.height} onClose={() => setAiOpen(false)} insert={{ label: "Add as slide", onInsert: addSlideFromText }} />}
       </div>
 
       <StatusBar
         left={`Slide ${idx + 1} of ${deck.slides.length}`}
         right={<><span>{LAYOUTS[slide.layout]}</span><span>{t.name} theme</span></>}
       />
-    </div>
+    </EditorFrame>
   );
 }
 

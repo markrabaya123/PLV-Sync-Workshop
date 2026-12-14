@@ -13,6 +13,7 @@ import AIAssistant from "./pages/AIAssistant";
 import Members from "./pages/Members";
 import MobileShell from "./components/MobileShell";
 import useIsMobile from "./hooks/useIsMobile";
+import { QuickToolsProvider } from "./components/QuickTools";
 import AdminRoute from "./admin/AdminRoute";
 import AdminLogin from "./admin/AdminLogin";
 import AdminLayout from "./admin/AdminLayout";
@@ -40,7 +41,7 @@ export default function App() {
         <Route index element={<Verification />} />
         <Route path="accounts" element={<Accounts />} />
       </Route>
-      <Route element={<StudentGate><Layout /></StudentGate>}>
+      <Route element={<StudentGate><QuickToolsProvider><Layout /></QuickToolsProvider></StudentGate>}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/workspaces" element={<Workspaces />} />
         <Route path="/profile" element={<Profile />} />

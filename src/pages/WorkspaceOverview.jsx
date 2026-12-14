@@ -51,24 +51,27 @@ export default function WorkspaceOverview() {
               <Plus className="mr-1 h-4 w-4" />New File<ChevronDown className="ml-1 h-4 w-4" />
             </button>
             {open && (
-              <div className="absolute right-0 z-10 mt-1 w-44 rounded-lg border bg-white p-1 shadow-lg">
+              <>
+              <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+              <div className="absolute right-0 z-20 mt-1 w-44 rounded-lg border bg-white p-1 shadow-lg">
                 {["Document", "Spreadsheet", "Slides", "Diagram", "Code"].map((t) => (
-                  <button key={t} className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => create(t)}>{t}</button>
+                  <button key={t} className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-slate-100 phone:min-h-11" onClick={() => create(t)}>{t}</button>
                 ))}
               </div>
+              </>
             )}
           </div>}
         </div>
         <ul className="divide-y text-sm">
           {ws.files.map((f) => (
-            <li key={f.id} className="flex items-center justify-between py-2">
+            <li key={f.id} className="relative flex items-center justify-between gap-3 py-2 phone:block phone:py-3">
               <div className="min-w-0">
-                <Link to={`/w/${id}/doc/${f.id}`} className="flex items-center gap-2 font-medium hover:text-brand-600"><FileIcon type={f.type} />{f.name}
-                  {f.new_comments > 0 && <span className="rounded-full bg-red-600 px-2 text-xs font-semibold text-white">{f.new_comments} new</span>}
+                <Link to={`/w/${id}/doc/${f.id}`} className="flex items-center gap-2 font-medium hover:text-brand-600 phone:text-base phone:after:absolute phone:after:inset-0"><FileIcon type={f.type} /><span className="truncate">{f.name}</span>
+                  {f.new_comments > 0 && <span className="shrink-0 rounded-full bg-red-600 px-2 text-xs font-semibold text-white">{f.new_comments} new</span>}
                 </Link>
                 <Here people={peopleIn(f.id)} myId={myId} />
               </div>
-              <span className="text-slate-400">{f.type} · {f.updated}</span>
+              <span className="shrink-0 text-slate-400">{f.type} · {f.updated}</span>
             </li>
           ))}
           {ws.files.length === 0 && <li className="py-4 text-slate-500">No files yet.</li>}
@@ -80,7 +83,7 @@ export default function WorkspaceOverview() {
           <h2 className="mb-2 font-semibold">Task Progress</h2>
           <div className="h-3 overflow-hidden rounded-full bg-slate-200"><div className="h-full bg-brand-600" style={{ width: `${pct}%` }} /></div>
           <p className="mt-1 text-sm text-slate-500">{done} of {ws.tasks.length} done ({pct}%)</p>
-          {overdue > 0 && <Link to={`/w/${id}/board`} className="text-sm font-medium text-red-600 hover:underline">{overdue} overdue</Link>}
+          {overdue > 0 && <Link to={`/w/${id}/board`} className="text-sm font-medium text-red-600 hover:underline phone:-mb-3 phone:inline-block phone:py-3">{overdue} overdue</Link>}
         </section>
         <section className="card">
           <h2 className="mb-2 font-semibold">Members</h2>

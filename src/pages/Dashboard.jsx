@@ -24,11 +24,11 @@ export default function Dashboard() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Welcome, {user.name}</h1>
-        <Link to="/workspaces" className="btn-primary"><Plus className="mr-1 h-4 w-4" />New Workspace</Link>
+        <Link to="/workspaces" className="btn-primary phone:hidden"><Plus className="mr-1 h-4 w-4" />New Workspace</Link>
       </div>
 
       {/* on larger screens the search is in the header */}
-      <SearchBox className="md:hidden" />
+      <SearchBox className="md:hidden phone:block" />
 
       <ReceivedInvitations className="card !p-0" />
 
@@ -38,11 +38,14 @@ export default function Dashboard() {
         <ul className="divide-y text-sm">
           {mine.slice(0, 8).map((t) => (
             <li key={t.id}>
-              <Link to={open(t)} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 hover:text-brand-600">
-                <TaskIcon name={t.icon} />
-                <span className="min-w-0 flex-1 truncate font-medium">{t.title}</span>
+              <Link to={open(t)} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 hover:text-brand-600 phone:py-3">
+                {/* on phones the title gets a line of its own */}
+                <span className="flex min-w-0 flex-1 items-center gap-3 phone:basis-full">
+                  <TaskIcon name={t.icon} />
+                  <span className="min-w-0 truncate font-medium phone:whitespace-normal phone:break-words phone:text-base">{t.title}</span>
+                </span>
                 <PriorityMark task={t} />
-                <span className="text-slate-500">{t.ws.name}</span>
+                <span className="text-slate-500 phone:min-w-0 phone:max-w-[45%] phone:truncate">{t.ws.name}</span>
                 <span className="flex justify-end sm:w-40"><UrgencyBadge task={t} /></span>
               </Link>
             </li>
@@ -72,14 +75,14 @@ export default function Dashboard() {
       <div>
         <section className="card">
           <h2 className="mb-2 font-semibold">Recent Files</h2>
-          <ul className="space-y-2 text-sm">
+          <ul className="space-y-2 text-sm phone:space-y-0 phone:divide-y">
             {recent.map((f) => (
-              <li key={f.id} className="flex justify-between">
-                <Link to={`/w/${f.ws.id}/doc/${f.id}`} className="flex items-center gap-2 hover:text-brand-600">
-                    <FileIcon type={f.type} />{f.name}
-                    {f.new_comments > 0 && <span className="rounded-full bg-red-600 px-2 text-xs font-semibold text-white">{f.new_comments} new</span>}
+              <li key={f.id} className="flex items-center justify-between gap-3">
+                <Link to={`/w/${f.ws.id}/doc/${f.id}`} className="flex min-w-0 flex-1 items-center gap-2 hover:text-brand-600 phone:min-h-12">
+                    <FileIcon type={f.type} /><span className="truncate">{f.name}</span>
+                    {f.new_comments > 0 && <span className="shrink-0 rounded-full bg-red-600 px-2 text-xs font-semibold text-white">{f.new_comments} new</span>}
                 </Link>
-                <span className="text-slate-400">{f.updated}</span>
+                <span className="shrink-0 text-slate-400">{f.updated}</span>
               </li>
             ))}
           </ul>

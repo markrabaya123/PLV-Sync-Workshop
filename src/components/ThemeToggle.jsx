@@ -1,18 +1,13 @@
-import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
+import useTheme from "../hooks/useTheme";
 
 export default function ThemeToggle() {
-  const [dark, setDark] = useState(() => localStorage.getItem("sw_theme") === "dark");
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-    localStorage.setItem("sw_theme", dark ? "dark" : "light");
-  }, [dark]);
+  const { dark, toggle } = useTheme();
 
   return (
     <button
       className="btn-ghost"
-      onClick={() => setDark(!dark)}
+      onClick={toggle}
       title={dark ? "Switch to light mode" : "Switch to dark mode"}
       aria-label="Toggle dark mode"
     >

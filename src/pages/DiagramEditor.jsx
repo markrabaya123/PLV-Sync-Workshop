@@ -11,7 +11,10 @@ import { useStore } from "../store";
 import useLinkedTask from "../tasks/useLinkedTask";
 import useIsMobile from "../hooks/useIsMobile";
 import { AIPanel } from "../components/AIChat";
-import { ACCENTS, BigBtn, Group, RB, RibbonBar, RibbonTabs, Row, StatusBar, TextBtn, TitleBar, selectCls, titleBtn } from "../components/Ribbon";
+import EditorFrame from "../editor/EditorFrame";
+import { ACCENTS, BigBtn, Check, Group, RB, Ribbon, Row, StatusBar, TextBtn, selectCls } from "../editor/Ribbon";
+import TitleBar from "../editor/TitleBar";
+import { workArea, workMain, workRow } from "../editor/workArea";
 
 const TEAL = ACCENTS.diagram; // diagram accent (Word blue, Spreadsheet green, Presentation orange)
 const SHAPE_ICONS = { rect: Square, round: RectangleHorizontal, diamond: Diamond, ellipse: Circle, note: StickyNote };
@@ -87,7 +90,7 @@ function Inner({ ws, file, canEdit }) {
   const { zoom } = useViewport();
   const mobile = useIsMobile();
   const [tab, setTab] = useState("home");
-  const [showMap, setShowMap] = useState(true);
+  const [showMap, setShowMap] = useState(!mobile);
   const [showGrid, setShowGrid] = useState(true);
   const [aiOpen, setAiOpen] = useState(false);
 
@@ -243,118 +246,114 @@ function Inner({ ws, file, canEdit }) {
   const many = selNodes.length + selEdges.length > 1;
   const anySel = selNodes.length + selEdges.length > 0;
 
-  const field = "rounded border border-slate-300 bg-white px-2 py-1 text-sm text-slate-900";
+  const field = "rounded border border-slate-300 bg-white px-2 py-1 text-sm text-slate-900 phone:h-10 phone:text-base";
   const tabs = [["home", "Home"], ["insert", "Insert"], ["view", "View"]];
   const shapeButtons = Object.entries(SHAPES).map(([k, sh]) => (
     <BigBtn key={k} icon={SHAPE_ICONS[k]} label={sh.name} title={`Add ${sh.name.toLowerCase()}`} onClick={() => addShape(k)} />
   ));
 
-  // the canvas fills the screen under the title bar (page header and padding differ on phones)
-  const areaH = `calc(100vh - ${(mobile ? 10.25 : 12.25) + (canEdit && !mobile ? 8.25 : 0)}rem)`;
+  const deleteGroup = anySel && (
+    <Group label="Delete">
+      <TextBtn onClick={deleteSelected} className="text-red-600"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete</TextBtn>
+    </Group>
+  );
+
+  const area = workArea(mobile, canEdit);
+  const actions = [
+    { label: "Export PNG", icon: Download, onClick: onExport },
+    canEdit && { label: "AI Assistant", icon: Sparkles, onClick: () => setAiOpen(!aiOpen), pressed: aiOpen },
+  ];
 
   return (
-    <div className="overflow-hidden rounded-lg border shadow-sm">
-      <TitleBar color={TEAL} backTo={`/w/${ws.id}`} backLabel={ws.name} icon={Workflow} name={file.name} status={canEdit ? saved : "View only"}>
-        <button className={titleBtn} onClick={onExport}><Download className="mr-1 h-4 w-4" />Export PNG</button>
-        {canEdit && <button className={titleBtn} onClick={() => setAiOpen(!aiOpen)} aria-pressed={aiOpen}><Sparkles className="mr-1 h-4 w-4" />AI Assistant</button>}
-      </TitleBar>
-
+    <EditorFrame title={<TitleBar color={TEAL} backTo={`/w/${ws.id}`} backLabel={ws.name} icon={Workflow} name={file.name} status={canEdit ? saved : "View only"} actions={actions} />}>
       {/* tabs + ribbon */}
       {canEdit && (
-        <>
-          <RibbonTabs tabs={tabs} active={tab} onChange={setTab} color={TEAL} />
-          <RibbonBar>
-            {tab === "home" && (
-              <>
-                <Group label="Undo">
-                  <Row>
-                    <RB title="Undo (Ctrl+Z)" onClick={undo} disabled={!hist.u}><Undo2 className="h-4 w-4" /></RB>
-                    <RB title="Redo (Ctrl+Y)" onClick={redo} disabled={!hist.r}><Redo2 className="h-4 w-4" /></RB>
-                  </Row>
-                </Group>
-                <Group label="Shapes"><Row>{shapeButtons}</Row></Group>
+        <Ribbon tabs={tabs} active={tab} onChange={setTab} color={TEAL}>
+          {tab === "home" && (
+            <>
+              <Group label="Undo">
+                <Row>
+                  <RB title="Undo (Ctrl+Z)" onClick={undo} disabled={!hist.u}><Undo2 className="h-4 w-4" /></RB>
+                  <RB title="Redo (Ctrl+Y)" onClick={redo} disabled={!hist.r}><Redo2 className="h-4 w-4" /></RB>
+                </Row>
+              </Group>
+              {mobile && deleteGroup}
+              {/* on phones the tools for what is selected take their place */}
+              {!(mobile && anySel) && <Group label="Shapes"><Row>{shapeButtons}</Row></Group>}
 
-                {!anySel && (
-                  <div className="flex items-center px-4 text-sm text-slate-500">Select a shape or a connector to edit it. Drag from a dot on a shape to connect it.</div>
-                )}
+              {!anySel && (
+                <div className="flex items-center px-4 text-sm text-slate-500 phone:hidden">Select a shape or a connector to edit it. Drag from a dot on a shape to connect it.</div>
+              )}
 
-                {node && (
-                  <>
-                    <Group label="Text">
-                      <textarea className={`${field} w-48`} rows={3} aria-label="Shape text" value={node.data.label}
-                        onFocus={() => commit()} onChange={(e) => updateNode(node.id, { label: e.target.value })} />
-                    </Group>
-                    <Group label="Shape">
-                      <select className={`${selectCls} w-32`} aria-label="Shape" value={node.data.shape}
-                        onChange={(e) => { commit(); updateNode(node.id, { shape: e.target.value }); }}>
-                        {Object.entries(SHAPES).map(([k, sh]) => <option key={k} value={k}>{sh.name}</option>)}
-                      </select>
-                      <Row>
-                        {COLORS.map((c) => (
-                          <button key={c} type="button" aria-label={`Color ${c}`} title="Fill color"
-                            onMouseDown={(e) => { e.preventDefault(); commit(); updateNode(node.id, { color: c }); }}
-                            className="m-0.5 h-5 w-5 rounded-full border-2" style={{ background: c, borderColor: node.data.color === c ? TEAL : "#cbd5e1" }} />
-                        ))}
-                      </Row>
-                    </Group>
-                  </>
-                )}
-
-                {edge && (
-                  <>
-                    <Group label="Label">
-                      <input className={`${field} w-44`} aria-label="Connector label" value={typeof edge.label === "string" ? edge.label : ""}
-                        onFocus={() => commit()} onChange={(e) => updateEdge(edge.id, { label: e.target.value })} />
-                    </Group>
-                    <Group label="Line">
-                      <select className={`${selectCls} w-28`} aria-label="Line style" value={edge.type || "smoothstep"}
-                        onChange={(e) => { commit(); updateEdge(edge.id, { type: e.target.value }); }}>
-                        <option value="smoothstep">Elbow</option>
-                        <option value="straight">Straight</option>
-                        <option value="default">Curved</option>
-                      </select>
-                      <label className="flex items-center gap-2 px-1 text-sm">
-                        <input type="checkbox" checked={!!edge.markerEnd} onChange={(e) => { commit(); updateEdge(edge.id, { markerEnd: e.target.checked ? ARROW : undefined }); }} />
-                        Arrow at end
-                      </label>
-                    </Group>
-                  </>
-                )}
-
-                {many && <div className="flex items-center px-4 text-sm text-slate-500">{selNodes.length + selEdges.length} items selected</div>}
-
-                {anySel && (
-                  <Group label="Delete">
-                    <TextBtn onClick={deleteSelected} className="text-red-600"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete</TextBtn>
+              {node && (
+                <>
+                  <Group label="Text">
+                    <textarea className={`${field} w-48`} rows={3} aria-label="Shape text" value={node.data.label}
+                      onFocus={() => commit()} onChange={(e) => updateNode(node.id, { label: e.target.value })} />
                   </Group>
-                )}
-              </>
-            )}
+                  <Group label="Shape">
+                    <select className={`${selectCls} w-32`} aria-label="Shape" value={node.data.shape}
+                      onChange={(e) => { commit(); updateNode(node.id, { shape: e.target.value }); }}>
+                      {Object.entries(SHAPES).map(([k, sh]) => <option key={k} value={k}>{sh.name}</option>)}
+                    </select>
+                    <Row>
+                      {COLORS.map((c) => (
+                        <button key={c} type="button" aria-label={`Color ${c}`} title="Fill color"
+                          onMouseDown={(e) => { e.preventDefault(); commit(); updateNode(node.id, { color: c }); }}
+                          className="m-0.5 h-5 w-5 shrink-0 rounded-full border-2 phone:h-9 phone:w-9" style={{ background: c, borderColor: node.data.color === c ? TEAL : "#cbd5e1" }} />
+                      ))}
+                    </Row>
+                  </Group>
+                </>
+              )}
 
-            {tab === "insert" && <Group label="Shapes"><Row>{shapeButtons}</Row></Group>}
+              {edge && (
+                <>
+                  <Group label="Label">
+                    <input className={`${field} w-44`} aria-label="Connector label" value={typeof edge.label === "string" ? edge.label : ""}
+                      onFocus={() => commit()} onChange={(e) => updateEdge(edge.id, { label: e.target.value })} />
+                  </Group>
+                  <Group label="Line">
+                    <select className={`${selectCls} w-28`} aria-label="Line style" value={edge.type || "smoothstep"}
+                      onChange={(e) => { commit(); updateEdge(edge.id, { type: e.target.value }); }}>
+                      <option value="smoothstep">Elbow</option>
+                      <option value="straight">Straight</option>
+                      <option value="default">Curved</option>
+                    </select>
+                    <Check checked={!!edge.markerEnd} onChange={(on) => { commit(); updateEdge(edge.id, { markerEnd: on ? ARROW : undefined }); }}>Arrow at end</Check>
+                  </Group>
+                </>
+              )}
 
-            {tab === "view" && (
-              <>
-                <Group label="Zoom">
-                  <Row>
-                    <BigBtn icon={ZoomIn} label="Zoom in" onClick={() => rf.zoomIn()} />
-                    <BigBtn icon={ZoomOut} label="Zoom out" onClick={() => rf.zoomOut()} />
-                    <BigBtn icon={Maximize} label="Fit" onClick={() => rf.fitView({ padding: 0.2, maxZoom: 1 })} />
-                  </Row>
-                </Group>
-                <Group label="Show">
-                  <label className="flex items-center gap-2 px-1 text-sm"><input type="checkbox" checked={showGrid} onChange={(e) => setShowGrid(e.target.checked)} />Grid</label>
-                  <label className="flex items-center gap-2 px-1 text-sm"><input type="checkbox" checked={showMap} onChange={(e) => setShowMap(e.target.checked)} />Mini-map</label>
-                </Group>
-              </>
-            )}
-          </RibbonBar>
-        </>
+              {many && <div className="flex items-center px-4 text-sm text-slate-500 phone:shrink-0">{selNodes.length + selEdges.length} items selected</div>}
+
+              {!mobile && deleteGroup}
+            </>
+          )}
+
+          {tab === "insert" && <Group label="Shapes"><Row>{shapeButtons}</Row></Group>}
+
+          {tab === "view" && (
+            <>
+              <Group label="Zoom">
+                <Row>
+                  <BigBtn icon={ZoomIn} label="Zoom in" onClick={() => rf.zoomIn()} />
+                  <BigBtn icon={ZoomOut} label="Zoom out" onClick={() => rf.zoomOut()} />
+                  <BigBtn icon={Maximize} label="Fit" onClick={() => rf.fitView({ padding: 0.2, maxZoom: 1 })} />
+                </Row>
+              </Group>
+              <Group label="Show">
+                <Check checked={showGrid} onChange={setShowGrid}>Grid</Check>
+                <Check checked={showMap} onChange={setShowMap}>Mini-map</Check>
+              </Group>
+            </>
+          )}
+        </Ribbon>
       )}
 
       {/* canvas */}
-      <div className="flex flex-col lg:flex-row">
-      <div ref={wrapRef} className="min-w-0 w-full bg-white lg:flex-1" style={{ height: areaH, minHeight: 420 }}>
+      <div className={workRow}>
+      <div ref={wrapRef} className={workMain} style={area}>
         <EditCtx.Provider value={canEdit}>
           <ReactFlow
             nodes={nodes}
@@ -369,7 +368,7 @@ function Inner({ ws, file, canEdit }) {
             deleteKeyCode={canEdit ? ["Backspace", "Delete"] : null}
             nodesDraggable={canEdit}
             nodesConnectable={canEdit}
-            minZoom={0.2}
+            minZoom={0.1}
             maxZoom={2}
             fitView
             fitViewOptions={{ padding: 0.2, maxZoom: 1, ...(part ? { nodes: [{ id: part }] } : {}) }}
@@ -380,14 +379,14 @@ function Inner({ ws, file, canEdit }) {
           </ReactFlow>
         </EditCtx.Provider>
       </div>
-      {canEdit && aiOpen && <AIPanel ws={ws} file={file} height={areaH} onClose={() => setAiOpen(false)} />}
+      {canEdit && aiOpen && <AIPanel ws={ws} file={file} height={area?.height} onClose={() => setAiOpen(false)} />}
       </div>
 
       <StatusBar
         left={`${nodes.length} ${nodes.length === 1 ? "shape" : "shapes"} · ${edges.length} ${edges.length === 1 ? "connector" : "connectors"}`}
         right={<span>{Math.round(zoom * 100)}%</span>}
       />
-    </div>
+    </EditorFrame>
   );
 }
 

@@ -61,21 +61,21 @@ export default function Workspaces() {
       type="button"
       aria-pressed={archived === value}
       onClick={() => setArchived(value)}
-      className={`rounded-lg px-3 py-1.5 text-sm font-medium ${archived === value ? "bg-brand-100 text-brand-700" : "text-slate-600 hover:bg-slate-100"}`}
+      className={`rounded-lg px-3 py-1.5 text-sm font-medium phone:min-h-11 ${archived === value ? "bg-brand-100 text-brand-700" : "text-slate-600 hover:bg-slate-100"}`}
     >
       {label} ({count})
     </button>
   );
 
   const item = (label, Icon, onClick, color = "") => (
-    <button type="button" onClick={() => { setMenu(null); onClick(); }} className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-100 ${color}`}>
+    <button type="button" onClick={() => { setMenu(null); onClick(); }} className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-100 phone:min-h-11 ${color}`}>
       <Icon className="h-4 w-4" /> {label}
     </button>
   );
 
   const dots = (w) => (
     <div data-ws-menu className="relative z-10 shrink-0">
-      <button type="button" aria-label={`Options for ${w.name}`} aria-expanded={menu === w.id} onClick={() => setMenu(menu === w.id ? null : w.id)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
+      <button type="button" aria-label={`Options for ${w.name}`} aria-expanded={menu === w.id} onClick={() => setMenu(menu === w.id ? null : w.id)} className="rounded-lg p-2 text-slate-500 phone:p-3.5 hover:bg-slate-100">
         <MoreVertical className="h-4 w-4" />
       </button>
       {menu === w.id && (
@@ -122,10 +122,10 @@ export default function Workspaces() {
           {tab(false, "Active", workspaces.length - archivedCount)}
           {tab(true, "Archived", archivedCount)}
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <div className="relative">
+        <div className="ml-auto flex flex-wrap items-center gap-2 phone:w-full phone:flex-nowrap">
+          <div className="relative phone:flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input className="input w-56 pl-9" aria-label="Search workspaces" placeholder="Search workspaces…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="input !pl-9" aria-label="Search workspaces" placeholder="Search workspaces…" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           <button className="btn-ghost" onClick={toggleView} title={list ? "Grid view" : "List view"} aria-label={list ? "Grid view" : "List view"}>
             {list ? <LayoutGrid className="h-4 w-4" /> : <List className="h-4 w-4" />}
