@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Bell } from "lucide-react";
 import { notificationApi } from "../api";
 import { useStore } from "../store";
+import usePolling from "../hooks/usePolling";
 import ReceivedInvitations from "../invitations/ReceivedInvitations";
 
 const EVERY = 30000;
@@ -29,11 +30,7 @@ export default function Notifications() {
   }, [loadInvitations]);
   const waiting = data.unread + invitations.length;
 
-  useEffect(() => {
-    load();
-    const timer = setInterval(() => { if (!document.hidden) load(); }, EVERY);
-    return () => clearInterval(timer);
-  }, [load]);
+  usePolling(load, EVERY);
 
   useEffect(() => {
     if (!open) return;

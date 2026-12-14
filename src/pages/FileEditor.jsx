@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useStore } from "../store";
+import useFilePresence, { FilePeople } from "../presence/useFilePresence";
 import TaskBanner from "../tasks/TaskBanner";
 import DocumentEditor from "./DocumentEditor";
 import SpreadsheetEditor from "./SpreadsheetEditor";
@@ -26,10 +27,11 @@ function EditorFor({ file }) {
 
 // Gets the newest version before showing the editor. Editing an old copy would overwrite a groupmate's work.
 function OpenFile({ ws, file }) {
-  const { openFile } = useStore();
+  const { openFile, reloadFile } = useStore();
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const { people, newerBy } = useFilePresence(ws.id, file.id, ready);
 
   useEffect(() => {
     let alive = true;
@@ -51,10 +53,16 @@ function OpenFile({ ws, file }) {
   }
   if (!ready) return <p className="text-sm text-slate-500">Opening {file.name}…</p>;
   return (
-    <>
+    <FilePeople.Provider value={people}>
+      {newerBy && (
+        <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-brand-100 px-3 py-2 text-sm">
+          <p>{newerBy} saved a newer version of this file.</p>
+          <button type="button" className="btn-primary" onClick={() => reloadFile(file.id)}>Show it</button>
+        </div>
+      )}
       <TaskBanner ws={ws} file={file} />
       <EditorFor file={file} />
-    </>
+    </FilePeople.Provider>
   );
 }
 
@@ -62,10 +70,10 @@ function OpenFile({ ws, file }) {
 export default function FileEditor() {
   const { id, fid } = useParams();
   const [params] = useSearchParams();
-  const { getWs } = useStore();
+  const { getWs, fileLoads } = useStore();
   const ws = getWs(id);
   const file = ws?.files.find((f) => f.id === fid);
   if (!file) return <EditorFor />; // it explains that the file isn't available
-  // the task is in the key so that choosing another task for the open file jumps to that task's part
-  return <OpenFile key={`${fid}-${params.get("task")}`} ws={ws} file={file} />;
+  // a new key opens the file again: for another task (to jump to its part) or to load a newer version
+  return <OpenFile key={`${fid}-${params.get("task")}-${fileLoads[fid] ?? 0}`} ws={ws} file={file} />;
 }

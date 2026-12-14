@@ -50,6 +50,12 @@ body {
 .editor.resize-cursor { cursor: col-resize; }
 .editor p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; color: #94a3b8; pointer-events: none; height: 0; }
 
+/* the line beside a paragraph someone else changed (src/changes); it stays readable when the page is zoomed out */
+.editor .changed { position: relative; }
+.editor .changed::after { content: ""; position: absolute; left: calc(-26px / min(var(--zoom, 1), 1)); top: 0; bottom: 0; width: calc(20px / min(var(--zoom, 1), 1)); border-left: calc(5px / min(var(--zoom, 1), 1)) solid var(--who); cursor: pointer; }
+.editor table.changed { overflow: visible; }
+.editor img.changed { border-left: 5px solid var(--who); }
+
 /* keep the page white in dark mode so document text stays readable */
 .dark .doc-paper.bg-white { background-color: #ffffff; color: #0f172a; }
 .dark .hover\:bg-slate-200:hover { background-color: #475569; }

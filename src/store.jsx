@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { getToken, getUser, saveSession, clearSession, studentApi, workspaceApi, invitationApi } from "./api";
 
+import { cut } from "./cut";
+import FileSaver from "./files/FileSaver";
+
 const Ctx = createContext();
 export const useStore = () => useContext(Ctx);
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -56,7 +59,14 @@ export function StoreProvider({ children }) {
   const [thinking, setThinking] = useState({}); // workspaces waiting for an AI answer
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
-  const saving = useRef(new Map()); // file id -> its last save, so reopening a file can wait for it
+  const [conflicts, setConflicts] = useState([]); // files someone else saved while they were being edited here
+  const [fileLoads, setFileLoads] = useState({}); // file id -> how many times it was loaded again
+  const [saver] = useState(() => new FileSaver({
+    send: workspaceApi.saveFile,
+    load: workspaceApi.getFile,
+    onConflict: (wid, fid, details) => setConflicts((all) => [...all, { ...details, wid, fid }]),
+  }));
+  const taskWrites = useRef({ going: 0, count: 0 });
 
   const fail = useCallback((e) => {
     if (e.status === 401) {
@@ -95,6 +105,7 @@ export function StoreProvider({ children }) {
       setWorkspaces([]);
       setChats({});
       setInvitations([]);
+      setConflicts([]);
       setLoaded(false);
     }
   }, [user?.id, user?.verification_status, reload]);
@@ -115,10 +126,24 @@ export function StoreProvider({ children }) {
     }
   };
 
-  // one task's change can shift the priority of the tasks it waits on, so get them all again
-  const refreshTasks = async (wid) => {
+  // Every change to a task goes through here, so a refresh that started earlier can't bring back the old board.
+  const writingTasks = async (request) => {
+    const writes = taskWrites.current;
+    writes.going++;
+    writes.count++;
+    try {
+      return await request();
+    } finally {
+      writes.going--;
+    }
+  };
+  // Gets the tasks again. Skipped when another change is on its way or starts meanwhile; `own` is the caller's own change.
+  const refreshTasks = async (wid, own = 0) => {
+    const writes = taskWrites.current;
+    const before = writes.count;
+    if (writes.going > own) return;
     const tasks = (await workspaceApi.listTasks(wid)).map(normTask);
-    upd(wid, (w) => ({ ...w, tasks }));
+    if (writes.count === before) upd(wid, (w) => ({ ...w, tasks }));
   };
 
   // for dialogs that show the problem themselves: returns { error } instead of using the page banner
@@ -132,10 +157,23 @@ export function StoreProvider({ children }) {
     }
   };
 
+  const fileOf = ({ wid, fid }) => workspaces.find((w) => w.id === wid)?.files.find((f) => f.id === fid);
+
+  // opens the file again if it is on screen
+  const reloadFile = (fid) => setFileLoads((n) => ({ ...n, [fid]: (n[fid] ?? 0) + 1 }));
+
+  const createFile = async (wid, type, name, content) => {
+    const f = normFile(await workspaceApi.addFile(wid, type, name, content));
+    upd(wid, (w) => log({ ...w, files: [...w.files, f] }, `${me} created ${name}`));
+    return f.id;
+  };
+
   const api = {
     user, workspaces, invitations, loaded, error, reload, loadInvitations,
     myId: user?.id,
     clearError: () => setError(""),
+    conflict: conflicts[0] && { ...conflicts[0], name: fileOf(conflicts[0])?.name ?? "This file" },
+    fileLoads,
 
     login: (token, u) => { saveSession(token, u); setUser(u); },
     setUserData: (u) => { saveSession(null, u); setUser(u); },
@@ -169,30 +207,43 @@ export function StoreProvider({ children }) {
     // ---------- files ----------
     addFile: async (wid, type, name) => {
       try {
-        const f = normFile(await workspaceApi.addFile(wid, type, name));
-        upd(wid, (w) => log({ ...w, files: [...w.files, f] }, `${me} created ${name}`));
-        return f.id;
+        return await createFile(wid, type, name);
       } catch (e) {
         fail(e);
         return null;
       }
     },
     openFile: (wid, fid) => attempt(async () => {
-      await saving.current.get(sid(fid));
+      await saver.settled(sid(fid));
+      if (saver.isHeld(sid(fid))) return; // the dialog is asking what to do
       const fresh = normFile(await workspaceApi.getFile(wid, fid));
+      saver.opened(fresh.id, fresh.version);
       upd(wid, (w) => ({ ...w, files: w.files.map((f) => (f.id === fresh.id ? { ...f, ...fresh } : f)) }));
     }),
-    saveFile: (wid, fid, content) => {
-      const done = optimistic(
+    saveFile: (wid, fid, content) =>
+      optimistic(
         () => upd(wid, (w) => ({
           ...w,
           files: w.files.map((f) => (f.id === sid(fid) ? { ...f, content, updated: "Just now", updated_at: new Date().toISOString() } : f)),
         })),
-        () => workspaceApi.saveFile(wid, fid, content)
-      );
-      saving.current.set(sid(fid), done);
-      return done;
-    },
+        () => saver.save(sid(wid), sid(fid), content)
+      ),
+    isBehind: (fid, version) => saver.isBehind(sid(fid), version),
+    reloadFile,
+    // choice: "copy" (keep both), "theirs" (use the newer version) or "mine" (replace it)
+    resolveConflict: (choice) => attempt(async () => {
+      const conflict = conflicts[0];
+      const { wid, fid, version } = conflict;
+      if (choice === "mine") {
+        await saver.replace(wid, fid, version);
+      } else {
+        const file = fileOf(conflict);
+        if (choice === "copy" && file) await createFile(wid, file.type, `${cut(file.name, 100)} (${cut(me, 40)}'s copy)`, saver.heldContent(fid));
+        saver.discard(fid);
+        reloadFile(fid);
+      }
+      setConflicts((all) => all.filter((c) => c !== conflict));
+    }),
 
     markCommentsSeen: (wid, fid, lastId) => {
       upd(wid, (w) => ({ ...w, files: w.files.map((f) => (f.id === sid(fid) ? { ...f, new_comments: 0 } : f)) }));
@@ -200,18 +251,19 @@ export function StoreProvider({ children }) {
     },
 
     // ---------- tasks ----------
-    addTask: (wid, t) => attempt(async () => {
+    refreshBoard: (wid) => refreshTasks(wid),
+    addTask: (wid, t) => attempt(() => writingTasks(async () => {
       const task = normTask(await workspaceApi.addTask(wid, {
         ...taskBody(t),
         ...(t.status ? { status: t.status } : {}),
         ...(t.anchor ? { anchor: t.anchor } : {}),
       }));
       upd(wid, (w) => log({ ...w, tasks: [...w.tasks, task] }, `${me} added task '${task.title}'`));
-    }),
-    updateTask: (wid, tid, t) => attempt(async () => {
+    })),
+    updateTask: (wid, tid, t) => attempt(() => writingTasks(async () => {
       const task = normTask(await workspaceApi.updateTask(wid, tid, taskBody(t)));
       upd(wid, (w) => ({ ...w, tasks: w.tasks.map((x) => (x.id === task.id ? task : x)) }));
-    }),
+    })),
     moveTask: (wid, tid, status) =>
       optimistic(
         () => upd(wid, (w) => {
@@ -219,12 +271,12 @@ export function StoreProvider({ children }) {
           const next = { ...w, tasks: w.tasks.map((t) => (t.id === sid(tid) ? { ...t, status } : t)) };
           return task && task.status !== status ? log(next, `${me} moved '${task.title}' to ${status}`) : next;
         }),
-        () => workspaceApi.updateTask(wid, tid, { status }).then(() => refreshTasks(wid))
+        () => writingTasks(() => workspaceApi.updateTask(wid, tid, { status }).then(() => refreshTasks(wid, 1)))
       ),
     deleteTask: (wid, tid) =>
       optimistic(
         () => upd(wid, (w) => ({ ...w, tasks: w.tasks.filter((t) => t.id !== sid(tid)) })),
-        () => workspaceApi.deleteTask(wid, tid).then(() => refreshTasks(wid))
+        () => writingTasks(() => workspaceApi.deleteTask(wid, tid).then(() => refreshTasks(wid, 1)))
       ),
 
     // ---------- invitations ----------

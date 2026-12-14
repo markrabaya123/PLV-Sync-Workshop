@@ -50,6 +50,7 @@ export async function request(path, { method = "GET", body, token, form } = {}) 
     const firstError = data.errors ? Object.values(data.errors)[0]?.[0] : null;
     throw Object.assign(new Error(firstError || data.message || `Request failed (${res.status})`), {
       status: res.status,
+      data,
     });
   }
   return data;
@@ -174,9 +175,19 @@ export const workspaceApi = {
   update: (id, changes) => studentCall(`/workspaces/${id}`, { method: "PATCH", body: changes }),
   remove: (id) => studentCall(`/workspaces/${id}`, { method: "DELETE" }),
 
-  addFile: (id, type, name) => studentCall(`/workspaces/${id}/files`, { method: "POST", body: { type, name } }),
+  // content is only for a copy of another file
+  addFile: (id, type, name, content) => studentCall(`/workspaces/${id}/files`, { method: "POST", body: { type, name, content } }),
   getFile: (id, fid) => studentCall(`/workspaces/${id}/files/${fid}`),
-  saveFile: (id, fid, content) => studentCall(`/workspaces/${id}/files/${fid}`, { method: "PATCH", body: { content } }),
+  // version is the one the changes were made on; the server answers 409 when there is a newer one
+  saveFile: (id, fid, content, version) => studentCall(`/workspaces/${id}/files/${fid}`, { method: "PATCH", body: { content, base_version: version } }),
+
+  presence: (id) => studentCall(`/workspaces/${id}/presence`),
+  reportPresence: (id, fid) => studentCall(`/workspaces/${id}/files/${fid}/presence`, { method: "POST" }),
+  leaveFile: (id, fid) => studentCall(`/workspaces/${id}/files/${fid}/presence`, { method: "DELETE" }),
+
+  // what others changed in a document since this student last marked it as seen
+  openChanges: (id, fid) => studentCall(`/workspaces/${id}/files/${fid}/changes`, { method: "POST" }),
+  seenChanges: (id, fid) => studentCall(`/workspaces/${id}/files/${fid}/changes/seen`, { method: "POST" }),
 
   listComments: (id, fid) => studentCall(`/workspaces/${id}/files/${fid}/comments`),
   addComment: (id, fid, comment) => studentCall(`/workspaces/${id}/files/${fid}/comments`, { method: "POST", body: comment }),

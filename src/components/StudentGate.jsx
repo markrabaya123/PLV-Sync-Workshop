@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useStore } from "../store";
 import { studentApi, checkProofFile } from "../api";
+import SaveConflictDialog from "../files/SaveConflictDialog";
 import Brand from "./Brand";
 import ThemeToggle from "./ThemeToggle";
 
@@ -34,6 +35,7 @@ export default function StudentGate({ children }) {
     return (
       <>
         {children}
+        <SaveConflictDialog />
         {error && (
           <div role="alert" className="fixed inset-x-4 bottom-20 z-50 mx-auto flex max-w-md items-start gap-3 rounded-md border border-red-200 bg-white p-3 text-sm text-red-700 shadow-lg md:bottom-6">
             <p className="flex-1">{error}</p>

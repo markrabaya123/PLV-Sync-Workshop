@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   DndContext, DragOverlay, MouseSensor, TouchSensor,
@@ -6,6 +6,7 @@ import {
 } from "@dnd-kit/core";
 import { User, CalendarDays, Pencil, Plus, Trash2 } from "lucide-react";
 import { useStore } from "../store";
+import usePolling from "../hooks/usePolling";
 import FileIcon from "../components/FileIcon";
 import TaskDialog from "../tasks/TaskDialog";
 import TaskIcon from "../tasks/TaskIcon";
@@ -13,6 +14,7 @@ import { byPriority, urgencyOf } from "../tasks/priority";
 import { taskLink } from "../tasks/taskLink";
 import { PriorityMark, UrgencyBadge } from "../tasks/TaskBadges";
 
+const REFRESH_EVERY = 10000;
 const COLS = ["To Do", "In Progress", "Done"];
 
 // links and buttons on a card must not start a drag
@@ -99,7 +101,7 @@ function Column({ col, count, onAdd, children }) {
 
 export default function Kanban() {
   const { id } = useParams();
-  const { getWs, addTask, updateTask, moveTask, deleteTask } = useStore();
+  const { getWs, addTask, updateTask, moveTask, deleteTask, refreshBoard } = useStore();
   const ws = getWs(id);
   const canEdit = ws?.myRole === "Owner" || ws?.myRole === "Editor";
   const [dialog, setDialog] = useState(null); // { status } to add to that column, { task } to edit
@@ -112,7 +114,8 @@ export default function Kanban() {
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } })
   );
 
-  useEffect(() => {}, [ws?.tasks.length, filter]);
+  // groupmates' changes; not during a drag, so cards don't move under the pointer
+  usePolling(() => refreshBoard(id), REFRESH_EVERY, !!ws && !activeId);
 
   if (!ws) {
     return <p className="text-sm text-slate-500">This workspace isn't available. It may have been deleted, or you're no longer a member.</p>;

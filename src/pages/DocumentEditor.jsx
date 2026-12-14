@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { useEditor, EditorContent, BubbleMenu } from "@tiptap/react";
 import { Extension } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
@@ -17,15 +17,20 @@ import FontFamily from "@tiptap/extension-font-family";
 import Color from "@tiptap/extension-color";
 import Highlight from "@tiptap/extension-highlight";
 import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, Bold, FileText, Highlighter, Image as ImageIcon,
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, FileText, Highlighter, Image as ImageIcon,
   Indent, Italic, Link2, List, ListOrdered, ListTodo, MessageSquare, Minus, Outdent, Plus, Redo2, RemoveFormatting, Sparkles,
   Strikethrough, Table2, Underline as UnderlineIcon, Undo2,
 } from "lucide-react";
 import { useStore } from "../store";
 import useLinkedTask from "../tasks/useLinkedTask";
 import { cut } from "../cut";
+import ChangeCard from "../changes/ChangeCard";
+import { ChangeMarks } from "../changes/ChangeMarks";
+import ChangesBar from "../changes/ChangesBar";
+import useDocumentChanges from "../changes/useDocumentChanges";
 import { workspaceApi } from "../api";
 import { AIPanel } from "../components/AIChat";
+import { ACCENTS, TitleBar, titleBtn } from "../components/Ribbon";
 import CommentsPanel, { CommentMark, newAnchor, removeAnchor, anchorsIn } from "../components/DocComments";
 import { ResolveDialog, SelectionMenu, TaskPopover } from "../components/DocTasks";
 import TaskDialog from "../tasks/TaskDialog";
@@ -33,7 +38,8 @@ import TaskDialog from "../tasks/TaskDialog";
 const MAX_CHARS = 1900000; // the API rejects content over 2,000,000 characters
 const PAGE_W = 816;        // 8.5 in at 96 dpi
 const PAGE_H = 1056;       // 11 in at 96 dpi
-const BLUE = "#2b579a";
+const CARD_ROOM = 240;     // so the change card at the bottom never covers the paragraph it is about
+const BLUE = ACCENTS.document;
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 const FONTS = {
@@ -243,6 +249,7 @@ function Inner({ ws, file, canEdit }) {
       Color,
       Highlight.configure({ multicolor: true }),
       CommentMark,
+      ChangeMarks,
       LinkExt.configure({ openOnClick: false, autolink: true }),
       ImageExt.configure({ allowBase64: true }),
       Table.configure({ resizable: true }),
@@ -309,24 +316,30 @@ function Inner({ ws, file, canEdit }) {
     return () => clearTimeout(t);
   }, [!!editor, at]); // eslint-disable-line
 
+  const scrollToBlock = (block) => {
+    const canvas = canvasRef.current;
+    if (!canvas || !block) return;
+    // on phones the whole window scrolls, not the page area
+    if (canvas.scrollHeight <= canvas.clientHeight) {
+      block.scrollIntoView({ block: "center" });
+      return;
+    }
+    // elsewhere scroll only the page area, so the messages above it stay on screen
+    const offset = block.getBoundingClientRect().top - canvas.getBoundingClientRect().top;
+    canvas.scrollTop += offset - canvas.clientHeight / 3;
+    // the page area itself can be partly off the screen
+    const { top, bottom } = block.getBoundingClientRect();
+    if (top < 80 || bottom > window.innerHeight - CARD_ROOM) block.scrollIntoView({ block: "center" });
+  };
+
   // jump to the section a task points to
   useEffect(() => {
     if (!editor || part === null) return;
-    const t = setTimeout(() => {
-      const canvas = canvasRef.current;
-      const block = editor.view.dom.children[part];
-      if (!canvas || !block) return;
-      // on phones the whole window scrolls, not the page area
-      if (canvas.scrollHeight <= canvas.clientHeight) {
-        block.scrollIntoView({ block: "center" });
-        return;
-      }
-      // elsewhere scroll only the page area, so the task banner stays on screen
-      const offset = block.getBoundingClientRect().top - canvas.getBoundingClientRect().top;
-      canvas.scrollTop += offset - canvas.clientHeight / 3;
-    }, 200);
+    const t = setTimeout(() => scrollToBlock(editor.view.dom.children[part]), 200);
     return () => clearTimeout(t);
   }, [editor, part]);
+
+  const news = useDocumentChanges(ws.id, file.id, editor, scrollToBlock);
 
   // opening the panel counts as reading everything in it
   useEffect(() => {
@@ -506,24 +519,14 @@ function Inner({ ws, file, canEdit }) {
   return (
     <div>
       <div className="overflow-hidden rounded-lg border shadow-sm">
-        {/* title bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-white" style={{ background: BLUE }}>
-          <div className="flex min-w-0 items-center gap-2 text-sm">
-            <Link to={`/w/${ws.id}`} className="inline-flex items-center gap-1 text-white/90 hover:text-white"><ArrowLeft className="h-4 w-4" />{ws.name}</Link>
-            <span className="text-white/40">/</span>
-            <FileText className="h-4 w-4 shrink-0" />
-            <span className="truncate font-semibold">{file.name}</span>
-            <span className="shrink-0 text-xs text-white/70">{canEdit ? saved : "View only"}</span>
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            <button className="rounded border border-white/40 px-3 py-1 hover:bg-white/15" onClick={exportDoc}>Export</button>
-            <button className="inline-flex items-center rounded border border-white/40 px-3 py-1 hover:bg-white/15" onClick={() => { cancelDraft(); setPanel(panel === "comments" ? null : "comments"); }}>
-              <MessageSquare className="mr-1 h-4 w-4" />Comments{openComments.length > 0 && ` (${openComments.length})`}
-              {file.new_comments > 0 && <span className="ml-1 rounded-full bg-red-600 px-1.5 text-xs font-semibold">{file.new_comments} new</span>}
-            </button>
-            {canEdit && <button className="inline-flex items-center rounded border border-white/40 px-3 py-1 hover:bg-white/15" onClick={() => { cancelDraft(); setPanel(panel === "ai" ? null : "ai"); }}><Sparkles className="mr-1 h-4 w-4" />AI Assistant</button>}
-          </div>
-        </div>
+        <TitleBar color={BLUE} backTo={`/w/${ws.id}`} backLabel={ws.name} icon={FileText} name={file.name} status={canEdit ? saved : "View only"}>
+          <button className={titleBtn} onClick={exportDoc}>Export</button>
+          <button className={titleBtn} onClick={() => { cancelDraft(); setPanel(panel === "comments" ? null : "comments"); }}>
+            <MessageSquare className="mr-1 h-4 w-4" />Comments{openComments.length > 0 && ` (${openComments.length})`}
+            {file.new_comments > 0 && <span className="ml-1 rounded-full bg-red-600 px-1.5 text-xs font-semibold">{file.new_comments} new</span>}
+          </button>
+          {canEdit && <button className={titleBtn} onClick={() => { cancelDraft(); setPanel(panel === "ai" ? null : "ai"); }}><Sparkles className="mr-1 h-4 w-4" />AI Assistant</button>}
+        </TitleBar>
 
         {/* tabs + ribbon */}
         {canEdit && (
@@ -666,16 +669,18 @@ function Inner({ ws, file, canEdit }) {
           </p>
         )}
 
+        <ChangesBar changes={news.changes} onShow={() => news.step(1)} onDone={news.done} />
+
         {/* work area */}
         <div className="flex flex-col lg:flex-row">
-          <div ref={canvasRef} className="min-w-0 flex-1 overflow-auto bg-slate-200 p-6" style={{ height: "68vh" }}>
+          <div ref={canvasRef} className="min-w-0 flex-1 overflow-auto bg-slate-200 p-6" style={{ height: "68vh", paddingBottom: news.open ? CARD_ROOM : undefined }}>
             <div style={{ width: PAGE_W * z, height: pageH * z, margin: "0 auto" }}>
               <div
                 ref={pageRef}
                 className="doc-paper bg-white shadow-lg"
                 style={{
                   width: PAGE_W, minHeight: PAGE_H, padding: 96, boxSizing: "border-box",
-                  transform: `scale(${z})`, transformOrigin: "top left",
+                  transform: `scale(${z})`, transformOrigin: "top left", "--zoom": z,
                   backgroundImage: guides ? `repeating-linear-gradient(to bottom, transparent 0px, transparent ${PAGE_H - 2}px, #cbd5e1 ${PAGE_H - 2}px, #cbd5e1 ${PAGE_H}px)` : "none",
                 }}
               >
@@ -724,6 +729,9 @@ function Inner({ ws, file, canEdit }) {
         </div>
       </div>
 
+      {news.open && (
+        <ChangeCard change={news.open} number={news.changes.indexOf(news.open) + 1} total={news.changes.length} onStep={news.step} onClose={news.close} onDone={news.done} />
+      )}
       {menu && <SelectionMenu {...menu} onComment={startComment} onTask={startTask} onClose={closeMenu} />}
       {popover && (
         <TaskPopover x={popover.x} y={popover.y} boardLink={`/w/${ws.id}/board`} onClose={closePopover}

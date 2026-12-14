@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
+import PeopleHere from "../presence/PeopleHere";
 
 // Shared Office-style chrome (title bar, tabs, ribbon) so every editor looks the same.
 // Each tool only passes its own accent color: blue = Word, green = Excel, etc.
@@ -24,7 +25,7 @@ export function TitleBar({ color, backTo, backLabel, icon: Icon, name, status, c
         <span className="truncate font-semibold">{name}</span>
         <span className="shrink-0 text-xs text-white/70">{status}</span>
       </div>
-      <div className="flex items-center gap-2 text-sm">{children}</div>
+      <div className="flex flex-wrap items-center gap-2 text-sm"><PeopleHere />{children}</div>
     </div>
   );
 }

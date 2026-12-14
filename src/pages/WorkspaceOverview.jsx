@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useStore } from "../store";
 import { Plus, ChevronDown } from "lucide-react";
 import FileIcon from "../components/FileIcon";
+import useWorkspacePresence from "../presence/useWorkspacePresence";
 import { isOverdue } from "../tasks/priority";
 
 // tasks store who they are assigned to by name
@@ -12,9 +13,16 @@ function contribution(tasks, member) {
   return `${theirs.filter((t) => t.status === "Done").length} of ${theirs.length} ${theirs.length === 1 ? "task" : "tasks"} done`;
 }
 
+function Here({ people, myId }) {
+  if (people.length === 0) return null;
+  const names = people.map((p) => (p.user_id === myId ? "You" : p.name)).join(", ");
+  return <p className="text-xs font-medium text-green-700">● In this file: {names}</p>;
+}
+
 export default function WorkspaceOverview() {
   const { id } = useParams();
-  const { getWs, addFile } = useStore();
+  const { getWs, addFile, myId } = useStore();
+  const peopleIn = useWorkspacePresence(id);
   const nav = useNavigate();
   const ws = getWs(id);
   const [open, setOpen] = useState(false);
@@ -54,9 +62,12 @@ export default function WorkspaceOverview() {
         <ul className="divide-y text-sm">
           {ws.files.map((f) => (
             <li key={f.id} className="flex items-center justify-between py-2">
-              <Link to={`/w/${id}/doc/${f.id}`} className="flex items-center gap-2 font-medium hover:text-brand-600"><FileIcon type={f.type} />{f.name}
-                {f.new_comments > 0 && <span className="rounded-full bg-red-600 px-2 text-xs font-semibold text-white">{f.new_comments} new</span>}
-              </Link>
+              <div className="min-w-0">
+                <Link to={`/w/${id}/doc/${f.id}`} className="flex items-center gap-2 font-medium hover:text-brand-600"><FileIcon type={f.type} />{f.name}
+                  {f.new_comments > 0 && <span className="rounded-full bg-red-600 px-2 text-xs font-semibold text-white">{f.new_comments} new</span>}
+                </Link>
+                <Here people={peopleIn(f.id)} myId={myId} />
+              </div>
               <span className="text-slate-400">{f.type} · {f.updated}</span>
             </li>
           ))}

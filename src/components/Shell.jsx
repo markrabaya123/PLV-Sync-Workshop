@@ -2,13 +2,11 @@ import { useState } from "react";
 import { Link, NavLink, Outlet, Navigate, useNavigate } from "react-router-dom";
 import { FolderOpen, LayoutDashboard, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useStore } from "../store";
+import { colorFor } from "../personColor";
 import ThemeToggle from "./ThemeToggle";
 import QuickTools from "./QuickTools";
 import Notifications from "./Notifications";
 import SearchBox from "../search/SearchBox";
-
-const COLORS = ["#4f46e5", "#0891b2", "#059669", "#d97706", "#db2777", "#7c3aed", "#dc2626", "#0d9488"];
-const colorFor = (name = "") => COLORS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % COLORS.length];
 
 function Item({ to, end, collapsed, label, children }) {
   return (
