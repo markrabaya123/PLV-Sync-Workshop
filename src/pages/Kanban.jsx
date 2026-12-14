@@ -4,42 +4,55 @@ import {
   DndContext, DragOverlay, MouseSensor, TouchSensor,
   useSensor, useSensors, useDraggable, useDroppable, pointerWithin,
 } from "@dnd-kit/core";
-import { User, CalendarDays, FileText, Plus, Trash2 } from "lucide-react";
+import { User, CalendarDays, Pencil, Plus, Trash2 } from "lucide-react";
 import { useStore } from "../store";
-import { TaskDialog } from "../components/DocTasks";
-import { byUrgency, urgencyOf, PriorityMark, UrgencyBadge } from "../urgency";
+import FileIcon from "../components/FileIcon";
+import TaskDialog from "../tasks/TaskDialog";
+import TaskIcon from "../tasks/TaskIcon";
+import { byPriority, urgencyOf } from "../tasks/priority";
+import { taskLink } from "../tasks/taskLink";
+import { PriorityMark, UrgencyBadge } from "../tasks/TaskBadges";
 
 const COLS = ["To Do", "In Progress", "Done"];
+
+// links and buttons on a card must not start a drag
+const noDrag = {
+  onMouseDown: (e) => e.stopPropagation(),
+  onTouchStart: (e) => e.stopPropagation(),
+  onKeyDown: (e) => e.stopPropagation(),
+};
 
 function CardInfo({ t, file }) {
   return (
     <>
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 break-words text-sm font-medium">{t.title}</div>
-        <PriorityMark priority={t.priority} />
+        <div className="flex min-w-0 gap-2 text-sm font-medium">
+          <TaskIcon name={t.icon} className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
+          <span className="min-w-0 break-words">{t.title}</span>
+        </div>
+        <PriorityMark task={t} />
       </div>
       {t.description && <p className="mt-1 line-clamp-3 whitespace-pre-wrap break-words text-xs text-slate-500">{t.description}</p>}
+      {t.priority === "High" && t.status !== "Done" && <p className="mt-1 text-xs text-red-600">{t.priority_reason}</p>}
       <div className="mt-1 flex items-center gap-3 text-xs text-slate-500">
         {t.assignee && <span className="flex items-center gap-1"><User className="h-3 w-3" />{t.assignee}</span>}
         {urgencyOf(t) ? <UrgencyBadge task={t} /> : t.due && <span className="flex items-center gap-1"><CalendarDays className="h-3 w-3" />{t.due}</span>}
       </div>
-      {file && t.anchor && (
+      {file && (
         <Link
-          to={`/w/${file.wid}/doc/${file.id}?at=${encodeURIComponent(t.anchor)}`}
-          title="Open the text this task came from"
-          onMouseDown={(e) => e.stopPropagation()}
-          onTouchStart={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
+          to={taskLink(file.wid, t)}
+          title={t.anchor ? "Open the text this task came from" : "Open the file to change"}
+          {...noDrag}
           className="mt-2 flex min-w-0 items-center gap-1 text-xs font-medium text-brand-600 hover:underline"
         >
-          <FileText className="h-3 w-3 shrink-0" /><span className="truncate">{file.name}</span>
+          <FileIcon type={file.type} className="h-3 w-3 shrink-0" /><span className="truncate">{file.name}{t.part_label && ` › ${t.part_label}`}</span>
         </Link>
       )}
     </>
   );
 }
 
-function TaskCard({ t, file, canEdit, onDelete }) {
+function TaskCard({ t, file, canEdit, onEdit, onDelete }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: t.id, disabled: !canEdit });
   return (
     <div
@@ -51,14 +64,11 @@ function TaskCard({ t, file, canEdit, onDelete }) {
     >
       <CardInfo t={t} file={file} />
       {canEdit && (
-        <div className="mt-2 flex justify-end">
-          <button
-            className="p-1 text-red-500"
-            title="Delete"
-            onMouseDown={(e) => e.stopPropagation()}
-            onTouchStart={(e) => e.stopPropagation()}
-            onClick={onDelete}
-          >
+        <div className="mt-2 flex justify-end gap-1">
+          <button type="button" className="p-1 text-slate-500" title="Edit" aria-label={`Edit ${t.title}`} onClick={onEdit} {...noDrag}>
+            <Pencil className="h-4 w-4" />
+          </button>
+          <button type="button" className="p-1 text-red-500" title="Delete" aria-label={`Delete ${t.title}`} onClick={onDelete} {...noDrag}>
             <Trash2 className="h-4 w-4" />
           </button>
         </div>
@@ -89,10 +99,10 @@ function Column({ col, count, onAdd, children }) {
 
 export default function Kanban() {
   const { id } = useParams();
-  const { getWs, addTask, moveTask, deleteTask } = useStore();
+  const { getWs, addTask, updateTask, moveTask, deleteTask } = useStore();
   const ws = getWs(id);
   const canEdit = ws?.myRole === "Owner" || ws?.myRole === "Editor";
-  const [adding, setAdding] = useState(null); // column the new task goes to
+  const [dialog, setDialog] = useState(null); // { status } to add to that column, { task } to edit
   const [filter, setFilter] = useState("All");
   const [activeId, setActiveId] = useState(null);
   const scroller = useRef(null);
@@ -108,17 +118,19 @@ export default function Kanban() {
     return <p className="text-sm text-slate-500">This workspace isn't available. It may have been deleted, or you're no longer a member.</p>;
   }
 
-  const create = async (fields) => {
-    const task = await addTask(id, { ...fields, status: adding });
-    if (task) setAdding(null);
-    return !!task;
+  const save = async (fields) => {
+    const { error } = dialog.task
+      ? await updateTask(id, dialog.task.id, fields)
+      : await addTask(id, { ...fields, status: dialog.status });
+    if (!error) setDialog(null);
+    return error;
   };
 
   const tasks = ws.tasks.filter((t) => filter === "All" || t.assignee === filter);
   const activeTask = ws.tasks.find((t) => t.id === activeId);
   const sourceOf = (t) => {
     const found = ws.files.find((x) => x.id === String(t.file_id));
-    return found && { id: found.id, name: found.name, wid: ws.id };
+    return found && { id: found.id, name: found.name, type: found.type, wid: ws.id };
   };
 
   const onDragEnd = ({ active, over }) => {
@@ -137,7 +149,7 @@ export default function Kanban() {
           </select>
         </label>
         {canEdit && (
-          <button type="button" className="btn-primary gap-2" onClick={() => setAdding("To Do")} aria-haspopup="dialog">
+          <button type="button" className="btn-primary gap-2" onClick={() => setDialog({ status: "To Do" })} aria-haspopup="dialog">
             <Plus className="h-4 w-4" /> Add task
           </button>
         )}
@@ -158,11 +170,11 @@ export default function Kanban() {
       >
         <div ref={scroller} className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 md:grid md:grid-cols-3 md:overflow-visible">
           {COLS.map((col) => {
-            const colTasks = tasks.filter((t) => t.status === col).sort(byUrgency);
+            const colTasks = tasks.filter((t) => t.status === col).sort(byPriority);
             return (
-              <Column key={col} col={col} count={colTasks.length} onAdd={canEdit ? () => setAdding(col) : undefined}>
+              <Column key={col} col={col} count={colTasks.length} onAdd={canEdit ? () => setDialog({ status: col }) : undefined}>
                 {colTasks.map((t) => (
-                  <TaskCard key={t.id} t={t} file={sourceOf(t)} canEdit={canEdit} onDelete={() => deleteTask(id, t.id)} />
+                  <TaskCard key={t.id} t={t} file={sourceOf(t)} canEdit={canEdit} onEdit={() => setDialog({ task: t })} onDelete={() => deleteTask(id, t.id)} />
                 ))}
               </Column>
             );
@@ -176,7 +188,7 @@ export default function Kanban() {
         </DragOverlay>
       </DndContext>
 
-      {adding && <TaskDialog status={adding} members={ws.members} onAdd={create} onClose={() => setAdding(null)} />}
+      {dialog && <TaskDialog {...dialog} members={ws.members} tasks={ws.tasks} files={ws.files} onSave={save} onClose={() => setDialog(null)} />}
     </div>
   );
 }

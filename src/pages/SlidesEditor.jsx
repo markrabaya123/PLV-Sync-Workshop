@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { ChevronDown, ChevronUp, Columns2, Copy, Download, FileText, Heading, LayoutTemplate, List, Play, Plus, Presentation, Sparkles, Trash2, Type, X } from "lucide-react";
 import { useStore } from "../store";
+import useLinkedTask from "../tasks/useLinkedTask";
 import useIsMobile from "../hooks/useIsMobile";
 import { AIPanel } from "../components/AIChat";
 import { ACCENTS, BigBtn, Group, RibbonBar, RibbonTabs, Row, StatusBar, TextBtn, TitleBar, titleBtn } from "../components/Ribbon";
@@ -222,7 +223,8 @@ function Inner({ ws, file, canEdit }) {
   const [deck, setDeck] = useState(() => parse(file.content, file.name));
   const deckRef = useRef(deck);
   deckRef.current = deck;
-  const [sel, setSel] = useState(0);
+  const { part } = useLinkedTask(ws, file); // the slide a task points to
+  const [sel, setSel] = useState(() => Math.max(0, deck.slides.findIndex((s) => s.id === part)));
   const [saved, setSaved] = useState("Saved");
   const [presenting, setPresenting] = useState(false);
   const [presentFrom, setPresentFrom] = useState(0);

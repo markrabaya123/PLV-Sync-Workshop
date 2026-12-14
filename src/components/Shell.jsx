@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NavLink, Outlet, Navigate, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, Navigate, useNavigate } from "react-router-dom";
 import { FolderOpen, LayoutDashboard, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useStore } from "../store";
 import ThemeToggle from "./ThemeToggle";
@@ -98,7 +98,7 @@ export default function Shell() {
             <QuickTools />
             <ThemeToggle />
             <Notifications />
-            <span className="font-medium">{user.name}</span>
+            <Link to="/profile" title="Your profile" className="font-medium hover:text-brand-600">{user.name}</Link>
             <button className="btn-ghost" onClick={() => { logout(); nav("/login"); }}>Log Out</button>
           </div>
         </header>

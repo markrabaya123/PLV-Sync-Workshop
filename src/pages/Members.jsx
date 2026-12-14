@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useStore } from "../store";
+import SentInvitations from "../invitations/SentInvitations";
 
 const INVITE_ROLES = ["Editor", "Viewer"];
 
 export default function Members() {
   const { id } = useParams();
   const nav = useNavigate();
-  const { getWs, addMember, setRole, removeMember, leaveWorkspace, myId } = useStore();
+  const { getWs, invite, setRole, removeMember, leaveWorkspace, myId } = useStore();
   const ws = getWs(id);
   const [email, setEmail] = useState("");
   const [role, setR] = useState("Editor");
@@ -19,17 +20,17 @@ export default function Members() {
 
   const isOwner = ws.myRole === "Owner";
 
-  const invite = async (e) => {
+  const sendInvite = async (e) => {
     e.preventDefault();
     if (!email.includes("@")) return;
     setBusy(true);
-    const ok = await addMember(id, email.trim(), role);
+    const ok = await invite(id, email.trim(), role);
     setBusy(false);
     if (ok) setEmail("");
   };
 
   const leave = async (m) => {
-    if (!window.confirm(`Leave "${ws.name}"? You'll lose access until the owner adds you again.`)) return;
+    if (!window.confirm(`Leave "${ws.name}"? You'll lose access until you accept a new invitation from the owner.`)) return;
     if (await leaveWorkspace(id, m.id)) nav("/workspaces", { replace: true });
   };
 
@@ -40,7 +41,7 @@ export default function Members() {
   return (
     <div className="max-w-3xl space-y-4">
       {isOwner && (
-        <form onSubmit={invite} className="card flex flex-col gap-2 sm:flex-row">
+        <form onSubmit={sendInvite} className="card flex flex-col gap-2 sm:flex-row">
           <input className="input" type="email" placeholder="Invite by email" value={email} onChange={(e) => setEmail(e.target.value)} />
           <select className="input sm:w-32" value={role} onChange={(e) => setR(e.target.value)}>
             {INVITE_ROLES.map((r) => <option key={r}>{r}</option>)}
@@ -48,6 +49,7 @@ export default function Members() {
           <button className="btn-primary" disabled={busy}>{busy ? "Inviting…" : "Invite"}</button>
         </form>
       )}
+      {isOwner && <SentInvitations ws={ws} />}
 
       <div className="card">
         <table className="w-full text-sm">
@@ -87,7 +89,7 @@ export default function Members() {
       </div>
 
       <p className="text-xs text-slate-400">
-        Owners manage the workspace and its members. Editors can change files and tasks. Viewers can only read.
+        {isOwner && "Invited students join only after they accept. "}Owners manage the workspace and its members. Editors can change files and tasks. Viewers can only read.
       </p>
     </div>
   );

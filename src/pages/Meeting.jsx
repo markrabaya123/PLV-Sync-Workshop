@@ -6,6 +6,7 @@ import { Video } from "lucide-react";
 import { workspaceApi } from "../api";
 import { useStore } from "../store";
 import { lockLayout } from "../hooks/useIsMobile";
+import MeetingLog from "../meetings/MeetingLog";
 
 export default function Meeting() {
   const { id } = useParams();
@@ -55,16 +56,19 @@ export default function Meeting() {
   }
 
   return (
-    <div className="card flex flex-col items-center gap-3 py-12 text-center">
-      <Video className="h-10 w-10 text-brand-600" />
-      <h2 className="text-lg font-semibold">{ws?.name} meeting</h2>
-      <p className="max-w-sm text-sm text-slate-500">
-        Only members of this workspace can join. Your camera and mic start off, so turn them on when you're ready.
-      </p>
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      <button className="btn-primary gap-2" onClick={join} disabled={busy}>
-        <Video className="h-4 w-4" />{busy ? "Joining…" : "Join call"}
-      </button>
+    <div className="space-y-4">
+      <div className="card flex flex-col items-center gap-3 py-12 text-center">
+        <Video className="h-10 w-10 text-brand-600" />
+        <h2 className="text-lg font-semibold">{ws?.name} meeting</h2>
+        <p className="max-w-sm text-sm text-slate-500">
+          Only members of this workspace can join. Your camera and mic start off, so turn them on when you're ready. The group can see who joined each call and for how long.
+        </p>
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        <button className="btn-primary gap-2" onClick={join} disabled={busy}>
+          <Video className="h-4 w-4" />{busy ? "Joining…" : "Join call"}
+        </button>
+      </div>
+      <MeetingLog wid={id} />
     </div>
   );
 }

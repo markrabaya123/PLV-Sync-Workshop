@@ -1,12 +1,12 @@
-import { NavLink, Outlet, Navigate, useMatch, useNavigate } from "react-router-dom";
-import { LayoutDashboard, FolderOpen, FileText, ListChecks, Sparkles, Users, ChevronLeft, LogOut, Video } from "lucide-react";
+import { Link, NavLink, Outlet, Navigate, useMatch, useNavigate } from "react-router-dom";
+import { LayoutDashboard, FolderOpen, FileText, ListChecks, Sparkles, Users, ChevronLeft, UserRound, Video } from "lucide-react";
 import { useStore } from "../store";
 import ThemeToggle from "./ThemeToggle";
 import QuickTools from "./QuickTools";
 import Notifications from "./Notifications";
 
 export default function MobileShell() {
-  const { user, logout, getWs } = useStore();
+  const { user, getWs } = useStore();
   const nav = useNavigate();
   const inWs = useMatch("/w/:id/*");
   const inDoc = useMatch("/w/:id/doc/:fid");
@@ -50,9 +50,7 @@ export default function MobileShell() {
           <QuickTools />
           <ThemeToggle />
           <Notifications />
-          <button className="btn-ghost" aria-label="Log out" onClick={() => { logout(); nav("/login"); }}>
-            <LogOut className="h-4 w-4" />
-          </button>
+          <Link to="/profile" className="btn-ghost" aria-label="Your profile"><UserRound className="h-4 w-4" /></Link>
         </div>
       </header>
 

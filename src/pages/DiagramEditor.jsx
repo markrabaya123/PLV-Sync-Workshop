@@ -8,6 +8,7 @@ import "@xyflow/react/dist/style.css";
 import { toPng } from "html-to-image";
 import { Circle, Diamond, Download, Maximize, Redo2, RectangleHorizontal, Sparkles, Square, StickyNote, Trash2, Undo2, Workflow, ZoomIn, ZoomOut } from "lucide-react";
 import { useStore } from "../store";
+import useLinkedTask from "../tasks/useLinkedTask";
 import useIsMobile from "../hooks/useIsMobile";
 import { AIPanel } from "../components/AIChat";
 import { ACCENTS, BigBtn, Group, RB, RibbonBar, RibbonTabs, Row, StatusBar, TextBtn, TitleBar, selectCls, titleBtn } from "../components/Ribbon";
@@ -91,7 +92,8 @@ function Inner({ ws, file, canEdit }) {
   const [aiOpen, setAiOpen] = useState(false);
 
   const [init] = useState(() => parse(file.content));
-  const [nodes, setNodes] = useState(init.nodes);
+  const { part } = useLinkedTask(ws, file); // the shape a task points to
+  const [nodes, setNodes] = useState(() => (part ? init.nodes.map((n) => ({ ...n, selected: n.id === part })) : init.nodes));
   const [edges, setEdges] = useState(init.edges);
   const nodesRef = useRef(nodes);
   const edgesRef = useRef(edges);
@@ -370,7 +372,7 @@ function Inner({ ws, file, canEdit }) {
             minZoom={0.2}
             maxZoom={2}
             fitView
-            fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
+            fitViewOptions={{ padding: 0.2, maxZoom: 1, ...(part ? { nodes: [{ id: part }] } : {}) }}
           >
             {showGrid && <Background />}
             <Controls showInteractive={false} />

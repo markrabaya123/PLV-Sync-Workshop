@@ -4,6 +4,7 @@ import Shell from "./components/Shell";
 import WorkspaceLayout from "./components/WorkspaceLayout";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
+import Profile from "./pages/Profile";
 import Workspaces from "./pages/Workspaces";
 import WorkspaceOverview from "./pages/WorkspaceOverview";
 import FileEditor from "./pages/FileEditor";
@@ -42,6 +43,7 @@ export default function App() {
       <Route element={<StudentGate><Layout /></StudentGate>}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/workspaces" element={<Workspaces />} />
+        <Route path="/profile" element={<Profile />} />
         <Route path="/w/:id" element={<WorkspaceLayout />}>
           <Route index element={<WorkspaceOverview />} />
           <Route path="board" element={<Kanban />} />

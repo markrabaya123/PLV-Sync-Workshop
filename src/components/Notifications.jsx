@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Bell } from "lucide-react";
 import { notificationApi } from "../api";
 import { useStore } from "../store";
+import ReceivedInvitations from "../invitations/ReceivedInvitations";
 
 const EVERY = 30000;
 
@@ -15,14 +16,18 @@ function ago(iso) {
 }
 
 export default function Notifications() {
-  const { workspaces, reload } = useStore();
+  const { workspaces, reload, invitations, loadInvitations } = useStore();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState({ unread: 0, items: [] });
   const box = useRef(null);
 
   // a failed check is ignored; the next one tries again
-  const load = useCallback(() => notificationApi.list().then(setData).catch(() => {}), []);
+  const load = useCallback(() => {
+    loadInvitations();
+    return notificationApi.list().then(setData).catch(() => {});
+  }, [loadInvitations]);
+  const waiting = data.unread + invitations.length;
 
   useEffect(() => {
     load();
@@ -54,7 +59,8 @@ export default function Notifications() {
     if (!known || n.type !== "comment" || !known.files.some((f) => f.id === fid)) await reload();
 
     if (n.type === "comment" && fid) nav(`/w/${wid}/doc/${fid}`);
-    else if (n.type === "member_added") nav(`/w/${wid}`);
+    else if (n.type === "member_added") nav(`/w/${wid}`); // sent before invitations existed
+    else if (n.type.startsWith("invitation_")) nav(`/w/${wid}/members`);
     else nav(`/w/${wid}/board`);
   };
 
@@ -69,14 +75,14 @@ export default function Notifications() {
         type="button"
         className="btn-ghost relative"
         onClick={() => { if (!open) load(); setOpen(!open); }}
-        aria-label={data.unread ? `Notifications, ${data.unread} unread` : "Notifications"}
+        aria-label={waiting ? `Notifications, ${waiting} new` : "Notifications"}
         aria-expanded={open}
         title="Notifications"
       >
         <Bell className="h-4 w-4" />
-        {data.unread > 0 && (
+        {waiting > 0 && (
           <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
-            {data.unread > 9 ? "9+" : data.unread}
+            {waiting > 9 ? "9+" : waiting}
           </span>
         )}
       </button>
@@ -90,7 +96,8 @@ export default function Notifications() {
             )}
           </div>
           <div className="max-h-96 divide-y divide-slate-100 overflow-y-auto">
-            {data.items.length === 0 && <p className="px-3 py-6 text-center text-sm text-slate-500">No notifications yet.</p>}
+            <ReceivedInvitations onAccepted={() => setOpen(false)} />
+            {data.items.length === 0 && invitations.length === 0 && <p className="px-3 py-6 text-center text-sm text-slate-500">No notifications yet.</p>}
             {data.items.map((n) => (
               <button
                 key={n.id}

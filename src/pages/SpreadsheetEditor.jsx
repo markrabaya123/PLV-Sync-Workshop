@@ -9,6 +9,7 @@ import {
   Sparkles, Strikethrough, TableCellsMerge, TableCellsSplit, Underline as UnderlineIcon, Undo2, Upload, WrapText,
 } from "lucide-react";
 import { useStore } from "../store";
+import useLinkedTask from "../tasks/useLinkedTask";
 import useIsMobile from "../hooks/useIsMobile";
 import { AIPanel } from "../components/AIChat";
 import {
@@ -116,7 +117,11 @@ function Editor({ ws, file, canEdit }) {
   saveRef.current = saveFile;
   const wb = useRef(null); // FortuneSheet's own API, used by the ribbon buttons
 
-  const [initial, setInitial] = useState(() => parse(file.content));
+  const { part } = useLinkedTask(ws, file); // the sheet a task points to
+  const [initial, setInitial] = useState(() => {
+    const sheets = parse(file.content);
+    return part ? sheets.map((s) => ({ ...s, status: s.name === part ? 1 : 0 })) : sheets;
+  });
   const [version, setVersion] = useState(0); // changing this reloads the grid (used after an import)
   const [saved, setSaved] = useState("Saved");
   const [stats, setStats] = useState(null); // Average / Count / Sum of the selected cells

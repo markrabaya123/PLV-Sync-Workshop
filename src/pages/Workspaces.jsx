@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Archive, ArchiveRestore, CheckSquare, FileText, FolderOpen, LayoutGrid, List, MoreVertical, Pencil, Plus, Search, Trash2, Users, X } from "lucide-react";
 import { useStore } from "../store";
+import ReceivedInvitations from "../invitations/ReceivedInvitations";
 
 const COLORS = ["#4f46e5", "#0891b2", "#059669", "#d97706", "#db2777", "#7c3aed", "#dc2626", "#0d9488"];
 const colorFor = (name = "") => COLORS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % COLORS.length];
@@ -168,6 +169,8 @@ export default function Workspaces() {
           </form>
         </div>
       )}
+
+      <ReceivedInvitations className="card !p-0" />
 
       {shown.length === 0 ? (
         <div className="card flex flex-col items-center py-12 text-center">

@@ -147,11 +147,24 @@ export function checkProofFile(file) {
   return "";
 }
 
+// ---------- the student's own profile ----------
+export const profileApi = {
+  get: () => studentCall("/profile"),
+  save: (profile) => studentCall("/profile", { method: "PATCH", body: profile }),
+};
+
 // ---------- notifications ----------
 export const notificationApi = {
   list: () => studentCall("/notifications"),
   read: (id) => studentCall(`/notifications/${id}/read`, { method: "POST" }),
   readAll: () => studentCall("/notifications/read-all", { method: "POST" }),
+};
+
+// ---------- invitations this student received ----------
+export const invitationApi = {
+  list: () => studentCall("/invitations"),
+  accept: (id) => studentCall(`/invitations/${id}/accept`, { method: "POST" }),
+  decline: (id) => studentCall(`/invitations/${id}/decline`, { method: "POST" }),
 };
 
 // ---------- workspace API (needs an approved student) ----------
@@ -170,14 +183,18 @@ export const workspaceApi = {
   resolveComment: (id, fid, cid, resolved) => studentCall(`/workspaces/${id}/files/${fid}/comments/${cid}`, { method: "PATCH", body: { resolved } }),
   deleteComment: (id, fid, cid) => studentCall(`/workspaces/${id}/files/${fid}/comments/${cid}`, { method: "DELETE" }),
 
+  listTasks: (id) => studentCall(`/workspaces/${id}/tasks`),
   addTask: (id, task) => studentCall(`/workspaces/${id}/tasks`, { method: "POST", body: task }),
   updateTask: (id, tid, changes) => studentCall(`/workspaces/${id}/tasks/${tid}`, { method: "PATCH", body: changes }),
   deleteTask: (id, tid) => studentCall(`/workspaces/${id}/tasks/${tid}`, { method: "DELETE" }),
 
-  addMember: (id, email, role) => studentCall(`/workspaces/${id}/members`, { method: "POST", body: { email, role } }),
+  invite: (id, email, role) => studentCall(`/workspaces/${id}/invitations`, { method: "POST", body: { email, role } }),
+  cancelInvitation: (id, iid) => studentCall(`/workspaces/${id}/invitations/${iid}`, { method: "DELETE" }),
+
   setRole: (id, mid, role) => studentCall(`/workspaces/${id}/members/${mid}`, { method: "PATCH", body: { role } }),
   removeMember: (id, mid) => studentCall(`/workspaces/${id}/members/${mid}`, { method: "DELETE" }),
 
+  meetings: (id) => studentCall(`/workspaces/${id}/meetings`),
   meetingToken: (id) => studentCall(`/workspaces/${id}/meeting/token`, { method: "POST" }),
 
   aiChat: (id, message, history, fileId) =>

@@ -4,6 +4,7 @@ import { indentLess, indentMore, redo, toggleComment, undo } from "@codemirror/c
 import { openSearchPanel } from "@codemirror/search";
 import { CodeXml, Download, IndentDecrease, IndentIncrease, MessageSquareCode, Play, Redo2, Search, Sparkles, Square, Undo2 } from "lucide-react";
 import { useStore } from "../store";
+import useLinkedTask from "../tasks/useLinkedTask";
 import useIsMobile from "../hooks/useIsMobile";
 import { AIPanel } from "../components/AIChat";
 import CodePane from "../components/CodePane";
@@ -100,7 +101,8 @@ function Inner({ ws, file, init, canEdit }) {
   const { lang } = init;
 
   const [files, setFiles] = useState(init.files);
-  const [current, setCurrent] = useState(init.files[0].name);
+  const { part } = useLinkedTask(ws, file); // the code file a task points to
+  const [current, setCurrent] = useState(part ?? init.files[0].name);
   const [tab, setTab] = useState("home");
   const [wrap, setWrap] = useState(mobile);
   const [fontSize, setFontSize] = useState(14);

@@ -22,10 +22,12 @@ import {
   Strikethrough, Table2, Underline as UnderlineIcon, Undo2,
 } from "lucide-react";
 import { useStore } from "../store";
+import useLinkedTask from "../tasks/useLinkedTask";
 import { workspaceApi } from "../api";
 import { AIPanel } from "../components/AIChat";
 import CommentsPanel, { CommentMark, newAnchor, removeAnchor, anchorsIn } from "../components/DocComments";
-import { ResolveDialog, SelectionMenu, TaskDialog, TaskPopover } from "../components/DocTasks";
+import { ResolveDialog, SelectionMenu, TaskPopover } from "../components/DocTasks";
+import TaskDialog from "../tasks/TaskDialog";
 
 const MAX_CHARS = 1900000; // the API rejects content over 2,000,000 characters
 const PAGE_W = 816;        // 8.5 in at 96 dpi
@@ -203,6 +205,8 @@ function Inner({ ws, file, canEdit }) {
   const at = params.get("at"); // set when coming from a Kanban card
   const [focused, setFocused] = useState(null);
   const [missing, setMissing] = useState(false);
+  const { part } = useLinkedTask(ws, file); // position of the block a task points to
+  const [focusedBlock, setFocusedBlock] = useState(part);
   const [tab, setTab] = useState("home");
   const [zoom, setZoom] = useState(null); // null = fit to width
   const [guides, setGuides] = useState(true);
@@ -302,6 +306,25 @@ function Inner({ ws, file, canEdit }) {
     return () => clearTimeout(t);
   }, [!!editor, at]); // eslint-disable-line
 
+  // jump to the section a task points to
+  useEffect(() => {
+    if (!editor || part === null) return;
+    const t = setTimeout(() => {
+      const canvas = canvasRef.current;
+      const block = editor.view.dom.children[part];
+      if (!canvas || !block) return;
+      // on phones the whole window scrolls, not the page area
+      if (canvas.scrollHeight <= canvas.clientHeight) {
+        block.scrollIntoView({ block: "center" });
+        return;
+      }
+      // elsewhere scroll only the page area, so the task banner stays on screen
+      const offset = block.getBoundingClientRect().top - canvas.getBoundingClientRect().top;
+      canvas.scrollTop += offset - canvas.clientHeight / 3;
+    }, 200);
+    return () => clearTimeout(t);
+  }, [editor, part]);
+
   // opening the panel counts as reading everything in it
   useEffect(() => {
     if (panel === "comments" && comments.length) markCommentsSeen(ws.id, file.id, Math.max(...comments.map((c) => c.id)));
@@ -333,12 +356,11 @@ function Inner({ ws, file, canEdit }) {
   const createTask = async (fields) => {
     const { from, to, anchor } = taskDraft;
     const id = anchor || newAnchor();
-    const task = await addTask(ws.id, { ...fields, file_id: file.id, anchor: id });
-    if (!task) return false;
+    const { error } = await addTask(ws.id, { ...fields, file_id: file.id, anchor: id });
+    if (error) return error;
     // a task made from a comment reuses the comment's highlight
     if (!anchor) editor.view.dispatch(editor.state.tr.addMark(from, to, editor.schema.marks.comment.create({ id })).setMeta("addToHistory", false));
     setTaskDraft(null);
-    return true;
   };
   const openMenu = (e) => {
     const { from, to } = editor.state.selection;
@@ -384,6 +406,7 @@ function Inner({ ws, file, canEdit }) {
     const ids = [];
     for (let el = e.target.closest("[data-comment-id]"); el; el = el.parentElement?.closest("[data-comment-id]")) ids.push(el.dataset.commentId);
     setFocused(null);
+    setFocusedBlock(null);
     const hit = ids.find((a) => openComments.some((c) => c.anchor === a));
     if (!hit) {
       const linked = fileTasks.filter((t) => ids.includes(t.anchor));
@@ -405,7 +428,8 @@ function Inner({ ws, file, canEdit }) {
     .join("");
   const highlightCss = taskCss + marked
     .map((a) => `.doc-paper [data-comment-id="${CSS.escape(a)}"]{background:${a === activeAnchor ? "#fbbf24" : "#fef08a"};cursor:pointer}`)
-    .join("") + (focused ? `.doc-paper [data-comment-id="${CSS.escape(focused)}"]{outline:3px solid #2563eb;outline-offset:2px}` : "");
+    .join("") + (focused ? `.doc-paper [data-comment-id="${CSS.escape(focused)}"]{outline:3px solid #2563eb;outline-offset:2px}` : "")
+    + (focusedBlock !== null ? `.doc-paper .editor > :nth-child(${Number(focusedBlock) + 1}){outline:3px solid #2563eb;outline-offset:2px}` : "");
 
   const run = () => editor.chain().focus();
   const attrs = editor.getAttributes("textStyle");
@@ -706,7 +730,7 @@ function Inner({ ws, file, canEdit }) {
         <ResolveDialog tasks={unfinished(resolving)} onResolve={() => finishResolve(false)} onDone={() => finishResolve(true)} onClose={() => setResolving(null)} />
       )}
       {taskDraft && (
-        <TaskDialog quote={taskDraft.quote} defaultTitle={taskDraft.title} members={ws.members} onAdd={createTask} onClose={() => setTaskDraft(null)} />
+        <TaskDialog quote={taskDraft.quote} defaultTitle={taskDraft.title} members={ws.members} tasks={ws.tasks} onSave={createTask} onClose={() => setTaskDraft(null)} />
       )}
     </div>
   );

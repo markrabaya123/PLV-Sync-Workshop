@@ -2,16 +2,20 @@ import { Plus } from "lucide-react";
 import FileIcon from "../components/FileIcon";
 import { Link } from "react-router-dom";
 import { useStore } from "../store";
-import { byUrgency, daysLeft, PriorityMark, UrgencyBadge } from "../urgency";
+import ReceivedInvitations from "../invitations/ReceivedInvitations";
+import { byPriority, daysLeft } from "../tasks/priority";
+import { taskLink } from "../tasks/taskLink";
+import { PriorityMark, UrgencyBadge } from "../tasks/TaskBadges";
+import TaskIcon from "../tasks/TaskIcon";
 
 export default function Dashboard() {
   const { user, workspaces } = useStore();
   const active = workspaces.filter((w) => !w.archived);
   const pending = active.flatMap((w) => w.tasks.filter((t) => t.status !== "Done").map((t) => ({ ...t, ws: w })));
-  const mine = pending.filter((t) => t.assignee === user.name).sort(byUrgency);
+  const mine = pending.filter((t) => t.assignee === user.name).sort(byPriority);
   // overdue or due within 3 days, with nobody on it
-  const orphans = pending.filter((t) => !t.assignee && t.due && daysLeft(t.due) <= 3).sort(byUrgency);
-  const open = (t) => (t.anchor && t.file_id ? `/w/${t.ws.id}/doc/${t.file_id}?at=${encodeURIComponent(t.anchor)}` : `/w/${t.ws.id}/board`);
+  const orphans = pending.filter((t) => !t.assignee && t.due && daysLeft(t.due) <= 3).sort(byPriority);
+  const open = (t) => taskLink(t.ws.id, t) ?? `/w/${t.ws.id}/board`;
   const recent = active.flatMap((w) => w.files.map((f) => ({ ...f, ws: w }))).slice(0, 5);
 
   return (
@@ -21,6 +25,8 @@ export default function Dashboard() {
         <Link to="/workspaces" className="btn-primary"><Plus className="mr-1 h-4 w-4" />New Workspace</Link>
       </div>
 
+      <ReceivedInvitations className="card !p-0" />
+
       <section className="card">
         <h2 className="mb-2 font-semibold">Do next</h2>
         {mine.length === 0 && <p className="text-sm text-slate-500">Nothing assigned to you. All caught up!</p>}
@@ -28,8 +34,9 @@ export default function Dashboard() {
           {mine.slice(0, 8).map((t) => (
             <li key={t.id}>
               <Link to={open(t)} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 hover:text-brand-600">
+                <TaskIcon name={t.icon} />
                 <span className="min-w-0 flex-1 truncate font-medium">{t.title}</span>
-                <PriorityMark priority={t.priority} />
+                <PriorityMark task={t} />
                 <span className="text-slate-500">{t.ws.name}</span>
                 <span className="flex justify-end sm:w-40"><UrgencyBadge task={t} /></span>
               </Link>
